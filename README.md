@@ -1,190 +1,196 @@
-Kaggle Competition Link: https://www.kaggle.com/competitions/store-sales-time-series-forecasting/data
+# Store Sales — Time Series Forecasting
 
-`storesales.rmd` implies time series analysis processes, including importing datasets, EDA, fitting models, and prediction generation.
+AMS 586 — Time Series Analysis
 
-`submission.csv` will store the predictions. For evaluation purpose, submit the file to the competition.
+[Kaggle competition and datasets](https://www.kaggle.com/competitions/store-sales-time-series-forecasting/data)
 
-`holdout.Rmd`: compares three model structures on a train/test split.
-Model: regression on log(1 + sales), then auto.arima on each series' residuals.
-Structures: regression coefficients estimated per series(store x product family), per product family, or globally.
+This project forecasts daily sales across 54 stores and 33 product families using regression and seasonal ARIMA (SARIMA). The final implementation is [`model_demo/selection.Rmd`](model_demo/selection.Rmd), an updated version of the original model-selection framework. It combines sampling-based statistical inference, pooled regression, series-specific SARIMA identification, chronological cross-validation and automated covariate selection.
 
-`selection.Rmd` is an improved version of holdout.rmd which adds another testing/training window, tests starting from 2013 vs 2015, and does variable selection on the covariates.
+## Project Files and Results
 
-`model_demo` saves an updated version of `selection.Rmd`, model caches, final model, and output csv. It allows user to do statistical inference on the dataset and choose desired models to fit. See details in the following sections.
+- `storesales.rmd`: original data preparation, exploratory analysis, time series modeling and prediction generation. Predictions are saved in `submission.csv`.
+- `holdout.Rmd`: comparison of series-specific, family-specific and global regression structures with individual SARIMA residual models on a historical holdout.
+- `selection.Rmd`: original framework for comparing regression structures, covariates and training start dates using historical forecasting windows.
+- [`model_demo/`](model_demo/): updated statistical inference and forecasting implementation, saved model-selection results, intermediate caches and the final Kaggle submission.
 
-Because of the time taken to perform all the permutations of model selection on both storesales_holdout.rmd and selection.rmd, the model results are stored in the _cache folders. If you change the model code, delete the affected cache files, or the old results will be reused.
+### Kaggle Forecasting Results
 
-Current Scores: 
-- 0.46833. (from storesales.rmd)
-- 0.44214 (from storesales.rmd on data starting from 2015)
-- 0.41059 (global model from selection.rmd)
-- 0.42693 ("per-family" model from selection.rmd, takes the best scoring structure (global vs family vs series) on the internal testing data for each family as the submission)
-- 0.42357 (family model from selection.rmd)
-- 0.44094 (series model from selection.rmd)
-- 0.40954 ("best" model from selection.rmd under "model_demo")
+| Model | Kaggle RMSLE |
+|---|---:|
+| Original model (`storesales.rmd`) | 0.46833 |
+| Original model using history starting in 2015 | 0.44214 |
+| Series-specific regression–SARIMA | 0.44094 |
+| Family-specific regression–SARIMA | 0.42357 |
+| Adaptive regression pooling by product family | 0.42693 |
+| Original global regression–SARIMA | 0.41059 |
+| **Updated global regression–SARIMA (`model_demo/selection.Rmd`)** | **0.40954** |
+
+Lower root mean squared logarithmic error (RMSLE) indicates better forecasting accuracy. These are recorded Kaggle scores. The updated global model has the lowest observed score among the models listed above; the differences do not establish statistically significant superiority on independent future data.
 
 ---
 
 ## Model Demo: Statistical Time Series Analysis and Forecasting
 
-The latest implementation, [`model_demo/selection.Rmd`](model_demo/selection.Rmd), provides a configurable time series forecasting framework integrating exploratory data analysis, statistical inference, pooled regression, seasonal ARIMA, optional vector autoregression, chronological validation, and automated model selection.
-
 ### 1. Experimental Results
 
-#### Model Configuration
+#### 1.1. Selected Model Configuration
 
-| Parameter | Setting |
+| Parameter | Selected setting |
 |---|---|
-| Regression approach | Global |
-| Time series model | SARIMA |
+| Regression approach | Global pooled slopes; series-specific intercepts |
+| Time series model | Individual SARIMA residual models |
+| Annual Fourier harmonics (K) | 3 (three sine–cosine pairs) |
+| Oil price | Excluded |
+| Payday indicators | Included |
+| Holiday effects | Retained |
+| Christmas and New Year effects | Retained |
+| Mother's Day effects | Retained |
+| Earthquake effects | Retained |
+| Promotion-recording regime effects | Retained |
 | VAR extension | Disabled |
-| Validation method | Expanding-window cross-validation |
-| Number of validation folds | 2 |
-| Initial training sample | 730 calendar days |
+| Validation method | Two-fold expanding-window cross-validation |
+| Initial training history | 730 calendar days |
+| Validation training start | July 16, 2015 |
+| Final estimation history | January 1, 2013–August 15, 2017 |
 | Forecast horizon | 16 days |
 | Seasonal period | 7 days |
+| Information criterion | AICc |
+| Maximum ordinary and seasonal differencing | d ≤ 1, D ≤ 1 |
+| SARIMA identification | Stepwise search, 60-model budget, approximate search |
+| Drift | Disabled |
 | Number of stores | 54 |
 | Number of product families | 33 |
-| Number of individual time series | 1,782 |
-| Number of unique pilot series | 453 |
+| Number of time series | 1,782 |
+| Unique pilot series sampled | 453 |
+| Successful pilot identifications | 446 |
+| Pilot identification failures | 7 |
 | Statistical significance level | 0.05 |
 | Order aggregation quantile | 0.90 |
 | Bootstrap replications | 1,000 |
 
-#### Statistical Inference Results
+#### 1.2. Statistical Inference Results
 
-The sampling-based statistical analysis identified the following SARIMA search bounds:
+The sampling-based statistical analysis identified the following maximum SARIMA search orders:
 
-| Parameter | Inferred maximum order |
+| Parameter | Inferred maximum |
 |---|---:|
 | Ordinary autoregressive order (p) | 3 |
 | Ordinary moving-average order (q) | 2 |
 | Seasonal autoregressive order (P) | 5 |
 | Seasonal moving-average order (Q) | 1 |
 
-With a weekly seasonal period, the inferred maximum seasonal AR order permits autoregressive dependence at seasonal lags 7, 14, 21, 28 and 35.
+With weekly seasonality, the maximum seasonal AR order permits seasonal autoregressive terms at lags 7, 14, 21, 28 and 35. These are upper search bounds, not the orders assigned to every series. Individual SARIMA orders are subsequently identified separately, subject to feasible bounds for the available history.
 
-These are maximum search bounds. Individual SARIMA orders are subsequently identified separately for each time series.
+The joint empirical coverage of the identified pilot orders by these bounds was approximately 83.0%. This describes the successful pilot identifications, not simultaneous coverage of the true orders across all series.
 
-#### Forecasting Results
+#### 1.3. Forecasting Results
 
-| Evaluation | RMSLE |
+| Evaluation | Forecast dates | RMSLE |
+|---|---|---:|
+| Model-selection fold 1 | July 15–30, 2017 | 0.407202 |
+| Model-selection fold 2 | July 31–August 15, 2017 | 0.480625 |
+| Pooled model-selection RMSLE | July 15–August 15, 2017 | 0.445429 |
+| **Kaggle submission (`finaldat.csv`)** | **August 16–31, 2017** | **0.40954** |
+
+Each historical fold contains 28,512 forecast observations; the pooled score uses all 57,024 observations. The two folds are used to select the forecasting configuration, so their scores are not independent estimates of the selected model's generalization performance. The Kaggle score is a separate, recorded competition result for the final submission.
+
+After model selection, the chosen specification was refitted using all eligible historical observations through August 15, 2017. The final estimation statuses across the 1,782 series were:
+
+| Status | Number of series |
 |---|---:|
-| Validation fold 1: July 15–30, 2017 | 0.40720 |
-| Validation fold 2: July 31–August 15, 2017 | 0.48063 |
-| Pooled validation RMSLE | 0.44543 |
-| **Kaggle submission (`finaldat.csv`)** | **0.40954** |
+| Successful SARIMA estimation | 1,718 |
+| Inactive | 59 |
+| Short-history fallback | 1 |
+| Estimation-failure fallback | 4 |
+| Total | 1,782 |
 
-The selected model was refitted using all eligible historical observations through August 15, 2017, and generated 28,512 sales predictions for August 16–31, 2017.
-
-Four final SARIMA estimation failures were handled using weekday-naive forecasts.
+The final submission contains 28,512 finite, nonnegative sales forecasts.
 
 ### 2. Data Preparation and Exploratory Data Analysis
 
 #### 2.1. Data Structure
 
-The dataset contains daily sales observations across 54 stores and 33 product families, forming 1,782 individual time series.
-
-Each series is identified by its store and product family.
-
-The response variable is transformed as:
+Each daily time series is identified by its store and product family. The response variable is transformed as:
 
 ```text
 z[s,t] = log(1 + sales[s,t])
 ```
 
-The logarithmic transformation reduces the influence of large sales observations and aligns the modeling scale with the RMSLE evaluation metric.
+The logarithmic transformation reduces the influence of large sales observations and aligns the modeling scale with the RMSLE criterion.
 
-Observations preceding the first positive sale within the permitted training history are excluded from estimation. Missing calendar observations in regression residuals are interpolated using `forecast::na.interp()` with weekly seasonal frequency.
+For each forecast origin, regression estimation uses only observed sales at or before that origin and within the permitted training window. Observations before a series' first positive sale observed by the origin are excluded. Missing calendar dates in the regression residuals are interpolated using `forecast::na.interp()` with weekly seasonal frequency, within the historical fitting interval.
 
 #### 2.2. Explanatory Variables
 
-The regression component incorporates the following explanatory variables:
+The framework supports the following variables:
 
-| Variable | Description |
-|---|---|
-| Trend | Linear temporal trend |
-| Weekday | Six weekday dummy variables |
-| Promotions | Log-transformed promotion counts |
-| Fourier terms | Annual seasonal sine and cosine functions |
-| Oil price | Trailing mean of the last 30 available oil-price observations |
-| Payday | Indicators for the 15th and last day of each month |
-| Holidays | National, regional and local holiday effects |
-| Bridge days | Holiday-related bridge days |
-| Workdays | Compensating workdays |
-| Christmas | Christmas and New Year shopping effects |
-| Mother's Day | Special shopping-event effects |
-| Earthquake | National and regional effects of the 2016 earthquake |
-| Promotion gap | Indicator for the historical period when promotions were not recorded |
+| Variable | Description | Final model |
+|---|---|---|
+| Trend | Linear temporal trend | Included |
+| Weekday | Six weekday dummy variables | Included |
+| Promotions | `log(1 + onpromotion)` | Included |
+| Fourier terms | Annual sine and cosine functions with period 365.25 days | K = 3 |
+| Oil price | Trailing mean of the last 30 available oil-price observations, carried forward on missing dates | Excluded |
+| Payday | Indicators for the 15th and last day of each month | Included |
+| Holidays | Selected national holiday indicators and regional/local holiday effects | Included |
+| Bridge days | Holiday-related bridge days | Included |
+| Workdays | Compensating workdays | Included |
+| Christmas | Christmas and New Year shopping effects | Included |
+| Mother's Day | Special shopping-event effects | Included |
+| Earthquake | National and regional effects of the 2016 earthquake | Included |
+| Promotion gap | Indicator for the historical period when promotions were not recorded | Included |
 
 Store metadata are used to construct geographical calendar effects. Transaction data are imported but are not included as explanatory variables.
 
+The forecasting exercise is conditional on the competition-supplied covariates. Promotion counts on forecast dates are treated as known. Oil prices are considered during model selection using the supplied date-specific observations, but oil is excluded from the final model. See Section 13 for the implications for real-world forecasting.
+
 ### 3. A0: Sampling-Based Statistical Inference
 
-A0 conducts statistical time series analysis to determine reasonable SARIMA search bounds before the main model-selection procedure.
-
-The analysis is performed on regression residuals after accounting for deterministic trends, seasonality, promotions, holidays and other explanatory variables.
+A0 determines statistically informed SARIMA search bounds before the main forecasting configuration search. The analysis uses regression residuals after accounting for deterministic trends, seasonality, promotions and calendar covariates.
 
 #### 3.1. Stratified Sampling
 
-The pilot sample is constructed through stratified sampling by product family.
+The pilot sample is constructed by stratified sampling within product family:
 
-The default procedure:
+- Sample up to five eligible stores from each product family.
+- Repeat sampling three times using a fixed random seed (123).
+- Require at least 180 historical observations after the first positive sale within the pilot window.
+- Remove duplicate series across the sampling repetitions.
 
-- Samples up to five eligible stores from each product family.
-- Repeats sampling three times.
-- Requires at least 180 historical observations after the first positive sale.
-- Removes duplicate series across sampling repetitions.
-- Uses a fixed random seed for reproducibility.
+The completed experiment sampled 453 unique series, with 446 successful pilot identifications and seven unsuccessful identifications. A further 92 series were ineligible for pilot sampling.
 
-The completed experiment examined 453 unique time series.
-
-A reference regression containing the largest configured Fourier count, oil prices, paydays and all default explanatory-variable blocks is fitted on the permitted historical panel.
-
-Only observations available through the earliest validation origin are used for statistical inference.
+A reference regression uses the largest configured Fourier count, oil prices, payday indicators and all default explanatory-variable blocks. The pilot regression is fitted using the permitted historical panel, and the selected residual series are used for statistical inference. Only historical sales from July 16, 2015 through the earliest validation origin, July 14, 2017, are used in this stage.
 
 #### 3.2. Stationarity and Differencing Analysis
 
-The implementation uses three statistical procedures to investigate ordinary and seasonal stationarity.
-
 | Statistical test | Null hypothesis or purpose |
 |---|---|
-| Augmented Dickey–Fuller (ADF) | The series contains a unit root |
-| KPSS | The series is level-stationary |
-| OCSB | Tests the need for seasonal differencing |
+| Augmented Dickey–Fuller (ADF) | Unit-root null hypothesis |
+| KPSS | Level-stationarity null hypothesis |
+| OCSB | Screening for seasonal differencing |
 
-Seasonal differencing is investigated first using the OCSB test and its tabulated critical value.
+Seasonal differencing is investigated first using the OCSB statistic and its tabulated critical value. Ordinary differencing is then investigated using ADF and KPSS. The ordinary differencing order increases when KPSS rejects stationarity and ADF fails to reject the unit-root null; otherwise the lower order is retained.
 
-Ordinary differencing is subsequently examined through the combined ADF and KPSS tests.
-
-The ordinary differencing order increases when the KPSS test rejects stationarity and the ADF test fails to reject the unit-root hypothesis. Otherwise, the lower differencing order is retained.
-
-The default significance level is 0.05. Both ordinary and seasonal differencing orders are bounded by one unless configured otherwise.
+The default significance level is 0.05, and ordinary and seasonal differencing orders are each bounded by one. These are screening rules for the pilot residuals, not definitive tests of the true data-generating process. In the operational SARIMA fits, differencing orders are selected separately by `auto.arima()` within the configured limits rather than inherited directly from the pilot models.
 
 #### 3.3. ACF and PACF Analysis
 
-The autocorrelation function (ACF) and partial autocorrelation function (PACF) are calculated for the appropriately differenced regression residuals.
+The autocorrelation function (ACF) and partial autocorrelation function (PACF) are calculated for the differenced pilot regression residuals. The default maximum examined lag is 84, subject to sample-length restrictions.
 
-The default maximum examined lag is 84.
+The ACF screens possible moving-average orders, while the PACF screens possible autoregressive orders. Lags divisible by the seasonal period provide information about seasonal orders; the remaining lags inform ordinary-order screening.
 
-The ACF is used to screen possible moving-average orders, while the PACF is used to screen possible autoregressive orders.
-
-Correlations at multiples of the seasonal period provide information about seasonal autoregressive and moving-average orders.
-
-Statistical significance screening incorporates:
+The significance screening uses:
 
 - Bartlett standard errors for the ACF.
 - Asymptotic standard errors for the PACF.
 - Two-sided significance tests.
-- Holm adjustment for multiple hypothesis testing.
+- Holm adjustment across the examined ACF and PACF lags within each pilot series.
 
-The resulting significant lags are used to construct candidate-specific pilot SARIMA search spaces.
+Significant lags, together with a small allowance for neighboring orders and mixed models, define candidate-specific pilot SARIMA search spaces. These tests serve as screening heuristics rather than formal identification guarantees.
 
 #### 3.4. Pilot Model Identification
 
-Pilot SARIMA models are identified using `forecast::auto.arima()`.
-
-The preliminary configurable search caps are:
+Pilot models are identified using `forecast::auto.arima()` with the configured preliminary caps:
 
 | Parameter | Default cap |
 |---|---:|
@@ -193,200 +199,144 @@ The preliminary configurable search caps are:
 | Seasonal AR order | 6 |
 | Seasonal MA order | 6 |
 
-These caps are further restricted according to sample length and ACF/PACF screening results.
-
-The pilot uses exact-likelihood model search, with AICc as the default model-selection criterion. AIC and BIC are also supported.
-
-Additional statistical diagnostics include:
+These caps are further restricted by sample length and ACF/PACF screening. The pilot uses stepwise search without the approximation option (`approximation = FALSE`) and AICc as the default information criterion. AIC and BIC are also supported.
 
 | Diagnostic | Purpose |
 |---|---|
-| Coefficient significance tests | Evaluate estimated parameter significance using asymptotic standard errors |
-| Likelihood-ratio diagnostics | Compare fitted models with corresponding differencing-only models |
+| Coefficient significance | Examine estimates relative to asymptotic standard errors |
+| Likelihood-ratio diagnostic | Compare the identified model with a corresponding differencing-only model |
 | Ljung–Box test | Examine remaining residual autocorrelation |
 | AR polynomial roots | Check stationarity of the autoregressive component |
 | MA polynomial roots | Check invertibility of the moving-average component |
-| Convergence checks | Identify unsuccessful numerical estimation |
+| Convergence check | Reject unsuccessful numerical estimation |
 
-Coefficient significance, likelihood-ratio and Ljung–Box results are recorded as diagnostic evidence rather than mandatory model-rejection criteria.
+Convergence, stationarity and invertibility are fitting safeguards. Coefficient significance, likelihood-ratio and Ljung–Box results are exploratory diagnostics, not mandatory model-rejection criteria or confirmatory post-selection tests.
 
 #### 3.5. Aggregation and Bootstrap Analysis
 
-The individually identified SARIMA orders are aggregated to determine the search bounds used in subsequent modeling.
+The successfully identified pilot orders are aggregated to determine the operational SARIMA search bounds. Available aggregation methods are mean, median, quantile, maximum and bootstrap upper confidence bound.
 
-Available aggregation methods include:
+The completed experiment uses the ceiling of the marginal empirical 90th percentile of each of p, q, P and Q:
 
-- Mean.
-- Median.
-- Quantile.
-- Maximum.
-- Bootstrap upper confidence bound.
+```text
+bound_j = ceiling(quantile(identified_order_j, 0.90))
+```
 
-By default, the ceiling of the marginal 90th percentile of each successfully identified order is used.
+A store-cluster bootstrap with 1,000 replications estimates uncertainty in the order quantiles at a nominal 95% confidence level. Resampling stores preserves the sampled product families associated with each resampled store.
 
-A store-cluster bootstrap with 1,000 replications and a nominal 95% confidence level is also performed to estimate uncertainty in the order quantiles.
+The bootstrap reports two-sided percentile intervals and one-sided upper bounds. With `aggregation = "quantile"`, these bootstrap results are diagnostic; they do not determine the default operational bounds. The bootstrap upper bound affects the search bounds only when that aggregation option is selected.
 
-Store-cluster resampling preserves the sampled product families associated with each resampled store.
-
-The statistical inference results include:
-
-- Distribution summaries of identified orders.
-- Bootstrap confidence bounds.
-- Marginal and joint empirical coverage.
-- Search-cap hit frequencies.
-- Sampling-repetition summaries.
-- Unsuccessful pilot estimations.
-
-The inferred search bounds are empirical modeling restrictions rather than guarantees of the true maximum orders.
+Saved inference results include identified-order distributions, empirical marginal and joint coverage, feasible-cap hit frequencies, sampling-repetition summaries, unsuccessful identifications and bootstrap uncertainty estimates.
 
 ### 4. Model Structure and Parameter Estimation
 
-The forecasting framework consists of a regression component and a stochastic time series component.
+The forecasting framework consists of a regression component and a stochastic residual time series component:
 
 ```text
 z[s,t] = log(1 + sales[s,t])
-
 z[s,t] = alpha[s] + beta[g(s)]' X[s,t] + N[s,t]
-
 N[s,t] ~ SARIMA(p,d,q)(P,D,Q)[7]
 ```
 
-Here:
-
-- `alpha[s]` represents the individual time series intercept.
-- `beta[g(s)]` represents the regression slopes associated with the selected pooling structure.
-- `X[s,t]` contains the explanatory variables.
-- `N[s,t]` represents the stochastic time series component.
+Here, `alpha[s]` is the series-specific intercept, `beta[g(s)]` contains slopes for the selected pooling group, `X[s,t]` is the covariate vector, and `N[s,t]` is the residual process.
 
 #### 4.1. Regression Estimation
 
-Regression coefficients are estimated through ordinary least squares after within-series demeaning.
+Regression slopes are estimated by ordinary least squares after within-series demeaning. The series-specific intercept is recovered from the historical mean log sales and mean covariates:
 
-Three regression pooling structures are available:
+```text
+alpha_hat[s] = mean(z[s]) - beta_hat[g(s)]' mean(X[s])
+```
+
+Three pooling structures are implemented:
 
 | Approach | Estimation structure |
 |---|---|
-| `series` | Separate regression coefficients for each store–family series |
-| `family` | Shared regression coefficients across stores within the same product family |
-| `global` | Shared regression coefficients across all stores and product families |
+| `series` | Separate regression slopes for each store–family series |
+| `family` | Shared slopes across stores within each product family |
+| `global` | Shared slopes across all stores and product families |
 
-All three approaches retain series-specific intercepts.
-
-When multiple approaches are enabled, the implementation can also evaluate an adaptive model that selects the best-performing structure separately for each product family.
+All structures retain series-specific intercepts. When multiple approaches are enabled, adaptive family-level selection is also considered. The completed experiment uses `global` only.
 
 #### 4.2. SARIMA Estimation
 
-An individual SARIMA model is fitted to each series' regression residuals using the search bounds obtained from A0.
+Individual SARIMA models are fitted to the regression residuals using the inferred upper search bounds. The operational fitting procedure uses:
 
-The default estimation procedure uses:
+- Weekly seasonal frequency (7).
+- Stepwise identification with a 60-model search budget.
+- Approximate information-criterion search (`search_approximation = TRUE`); `auto.arima()` refits the selected model according to its fitting procedure.
+- AICc minimization, explicit starting orders and sample-length-dependent feasible bounds.
+- Automatic ordinary and seasonal differencing bounded by one; drift disabled.
+- Convergence, AR stationarity and MA invertibility checks.
 
-- Weekly seasonal frequency.
-- Stepwise SARIMA order identification.
-- AICc minimization.
-- A search budget of 60 models.
-- Approximate model search for computational efficiency.
-- Convergence, stationarity and invertibility checks.
+Regression and SARIMA parameters are estimated sequentially, rather than by joint maximum likelihood. The global regression pools slopes, but the stochastic residual models remain series-specific.
 
-Regression and SARIMA parameters are estimated sequentially rather than through joint maximum likelihood.
+#### 4.3. Inactive Series and Fallback Forecasts
 
-Inactive time series receive zero forecasts. Series with insufficient historical observations or unsuccessful model estimation receive weekday-naive forecasts.
+Series with no available or positive historical sales receive zero forecasts. A series is also treated as inactive when it has at least 365 historical observations, at least 90% zero sales, 91 final historical zeros and no upcoming promotions over the forecast horizon.
 
-The regression and SARIMA forecasts are combined on the logarithmic scale and transformed back to the original sales scale:
+Series with fewer than 60 historical observations or unsuccessful SARIMA estimation use a weekday-naive forecast: the most recent available observed sales for each target weekday, with the last observed sales as a fallback when that weekday is unavailable.
+
+#### 4.4. Forecast Construction
+
+The regression prediction and SARIMA residual forecast are combined on the transformed scale:
 
 ```text
-predicted_sales = max(0, exp(predicted_log_sales) - 1)
+z_hat[s,T+h] = alpha_hat[s] + beta_hat[g(s)]' X[s,T+h] + N_hat[s,T+h]
+predicted_sales = max(0, exp(z_hat[s,T+h]) - 1)
 ```
+
+The inverse transformation targets accuracy on the logarithmic scale rather than a bias-corrected estimate of the conditional mean on the original sales scale. Forecasts are constrained to be nonnegative.
 
 ### 5. Optional SARIMA–VAR Extension
 
-The optional vector autoregressive extension can be enabled through:
+The optional vector autoregression (VAR) extension models cross-series temporal dependence remaining in SARIMA innovations. It is disabled in the completed experiment and is not part of the final submitted model.
 
 ```r
 try.var <- TRUE
 ```
 
-The VAR component captures cross-series temporal dependence remaining after individual SARIMA estimation.
-
-Rather than replacing SARIMA models, the VAR model is fitted to their one-step innovations.
-
 #### 5.1. Multivariate Innovation Construction
 
-The procedure extracts innovations from successfully estimated SARIMA models, removes initialization observations and aligns the innovations over common consecutive historical dates.
+The extension extracts innovations from successfully fitted SARIMA models, removes initialization observations and aligns the innovations over common consecutive historical dates. Series can be grouped by product family or store. Default settings use product-family groups, a maximum of 24 eligible series per group and at least 180 historical innovations.
 
-Time series can be grouped by:
+#### 5.2. Screening and Estimation
 
-- Product family.
-- Store.
+Nested-regression F tests screen pairwise cross-series lagged predictive relationships, with multiple-testing adjustment. Candidate VAR lag orders are derived from the A0 bounds and constrained by sample size and the maximum VAR lag.
 
-The default grouping is by product family, with a maximum of 24 eligible series per group and at least 180 historical innovations.
-
-#### 5.2. Statistical Screening and VAR Estimation
-
-Cross-series lagged predictive relationships are examined using nested-regression F tests.
-
-The tests assess whether historical innovations from another series provide additional predictive information beyond the target series' own history.
-
-Multiple-testing correction is applied.
-
-Candidate VAR lag orders are derived from the A0 results, subject to sample-size restrictions and the configured maximum VAR lag.
-
-Ridge regularization is used to address high-dimensional parameter estimation.
-
-The default penalty candidates are:
+Ridge regularization is used for multivariate estimation, with default penalty candidates:
 
 ```r
 var_penalties <- c(0.01, 0.1, 1)
 ```
 
-Lag orders and regularization penalties are selected using an 80/20 chronological split of historical innovations.
-
-The model must improve one-step innovation prediction relative to a zero-innovation baseline.
-
-VAR stability is examined through the eigenvalues of the companion matrix, requiring its spectral radius to be below one.
+The 80/20 chronological split of historical innovations is used to compare candidate lag orders and penalties against a zero-innovation baseline. The preceding lag screen uses the historical innovations available at the outer forecast origin; thus the inner split is not fully independent of lag screening. VAR stability is checked using the spectral radius of the companion matrix, which must be below one.
 
 #### 5.3. Forecast Correction
 
-Future innovations are forecast recursively using the fitted VAR model.
-
-The innovation forecasts are propagated through the fitted SARIMA impulse-response functions, including the ordinary and seasonal differencing operators.
-
-The resulting corrections are applied to the baseline log-sales forecasts.
-
-When statistically meaningful or stable predictive relationships cannot be identified, the original SARIMA forecasts are retained.
-
-The optional VAR extension was disabled in the completed experiment.
+Future innovations are forecast recursively by the fitted VAR and propagated through the SARIMA impulse-response functions, including the ordinary and seasonal differencing operators. Corrections are applied to baseline log-sales forecasts. If a stable model with improved inner predictive performance is not identified, the original SARIMA forecasts are retained.
 
 ### 6. Chronological Validation
 
-Two validation methods are supported.
-
-#### 6.1. Expanding-Window Cross-Validation
+#### 6.1. Expanding-Window Cross-Validation (Completed Experiment)
 
 ```r
 validation <- "cv"
 nfold <- 2L
 ```
 
-Under expanding-window validation, the beginning of the training period remains fixed while its ending date moves forward.
+The beginning of the training period remains fixed while the forecast origin advances. At each origin, regression coefficients and individual SARIMA orders and parameters are re-estimated using the historical observations available at that origin. Predictions for the following 16 days are scored using RMSLE.
 
-At each validation origin:
+| Fold | Training start | Forecast origin (training end) | Calendar days | Forecast period |
+|---|---|---|---:|---|
+| 1 | July 16, 2015 | July 14, 2017 | 730 | July 15–30, 2017 |
+| 2 | July 16, 2015 | July 30, 2017 | 746 | July 31–August 15, 2017 |
 
-1. Regression coefficients are re-estimated.
-2. Individual SARIMA orders are identified within the A0 search bounds.
-3. SARIMA parameters are estimated.
-4. Predictions are generated for the subsequent 16 days.
-5. Forecasting accuracy is evaluated using RMSLE.
+The second fold may use actual sales from the first forecast period because these observations are historical at the second forecast origin. No actual sales after the current origin enter model fitting at that origin.
 
-The completed experiment uses:
+The number of folds is configurable. The completed experiment uses both folds for configuration selection and does not reserve a separate internal test set.
 
-| Fold | Forecast origin | Validation period |
-|---|---|---|
-| 1 | July 14, 2017 | July 15–30, 2017 |
-| 2 | July 30, 2017 | July 31–August 15, 2017 |
-
-The number of folds is configurable.
-
-#### 6.2. Rolling-Window Validation
+#### 6.2. Optional Rolling-Window Validation
 
 ```r
 validation <- "rolling"
@@ -394,101 +344,78 @@ nrolling <- 8L
 rolling_window <- 730L
 ```
 
-Under rolling-window validation, both the beginning and ending dates of the training period move forward.
-
-The SARIMA specification is identified at the first successful fitting opportunity for each series.
-
-The identified orders are subsequently held fixed, while coefficients are re-estimated through maximum likelihood using the observations in each new rolling window.
-
-This separates time series model identification from parameter estimation and avoids repeatedly searching for SARIMA orders at every rolling origin.
+Both ends of the training period advance under rolling validation. The first successfully identified SARIMA specification for each series is retained, and coefficients are subsequently re-estimated by maximum likelihood in each new window. Failed fixed-order fits use the weekday fallback. Rolling validation was not used for the final submission.
 
 ### 7. Sample-Based Model Selection
 
-Candidate models are evaluated using a consecutive historical sample before final estimation on the complete dataset.
-
-The default initial training sample contains 730 calendar days and retains all 1,782 store–family series.
-
-All candidate models are evaluated on identical validation observations.
+A0 supplies the SARIMA search bounds. A1–A3 compare candidate configurations on the same chronological validation observations before final full-history estimation. The initial training sample uses 730 calendar days and retains the full store–family panel.
 
 #### 7.1. A1: Fourier, Oil and Payday Selection
 
-A1 evaluates combinations of:
+A1 evaluates 12 combinations per regression approach:
 
 - Annual Fourier harmonic count: 1, 2 or 3.
-- Inclusion or exclusion of oil prices.
-- Inclusion or exclusion of payday indicators.
+- Oil price: included or excluded.
+- Payday indicators: included or excluded.
 
-This produces 12 candidate specifications per regression approach.
+All five default covariate blocks are initially included. The lowest pooled validation RMSLE determines the winning A1 specification, with simpler covariate specifications preferred in numerical ties.
 
-The specification with the lowest pooled validation RMSLE is selected.
+**Result:** K = 3, oil excluded, payday indicators included. All five covariate blocks remain included at this stage.
 
 #### 7.2. A2: Backward Covariate Elimination
 
-A2 performs backward elimination of the following explanatory-variable blocks:
+A2 tests removal of detailed holidays, Christmas and New Year effects, Mother's Day, earthquake effects and the promotion-recording regime indicator.
 
-- Detailed holiday effects.
-- Christmas and New Year effects.
-- Mother's Day effects.
-- Earthquake effects.
-- Promotion-recording regime effects.
+A removal is accepted only when pooled RMSLE improves by more than 0.5% and both validation folds improve. With more than two folds, the default required improving proportion is 75%. Elimination continues until no further removal qualifies. Removing the detailed holiday block retains the coarse holiday and workday indicators.
 
-A variable block is removed only when pooled RMSLE improves by more than 0.5% and the fold-consistency requirement is satisfied.
+The completed experiment produced the following relative pooled RMSLE improvements from individual block removals (positive values indicate improvement):
 
-Both folds must improve when two folds are used. For more than two folds, at least 75% must improve under the default settings.
+| Candidate removal | Relative improvement | Decision |
+|---|---:|---|
+| Holidays | -0.090% | Retain |
+| Christmas and New Year | -0.840% | Retain |
+| Mother's Day | -0.012% | Retain |
+| Earthquake | -0.042% | Retain |
+| Promotion gap | 0.000% | Retain |
 
-The procedure continues until no additional variable block satisfies the removal requirements.
-
-Removing detailed holiday effects retains the coarse holiday and workday indicators.
+No removal satisfied the selection rules. Retention is a forecasting-selection decision, not evidence that every covariate is individually statistically significant.
 
 #### 7.3. A3: Training-History Selection
 
-A3 investigates the effect of historical training-window length on forecasting performance.
+A3 compares the initial 730-day history with a shorter 365-day history, using the same validation observations. The shorter window is accepted only when the pooled RMSLE improves by more than 2% and the fold-consistency requirement is met.
 
-By default, it compares:
+| Initial training history | Pooled RMSLE | Decision |
+|---|---:|---|
+| 730 calendar days | 0.445429 | Retained |
+| 365 calendar days | 0.448369 | Rejected |
 
-| Candidate | Initial training history |
-|---|---:|
-| Longer history | 730 days |
-| Shorter history | 365 days |
+The longer sample was retained. Under the default full-history deployment setting, the final model is estimated using history from 2013 regardless of this sample-window comparison. A3 therefore provides a historical sensitivity analysis and does not directly alter final fitting dates in the completed global, expanding-window configuration.
 
-The shorter training history is adopted only when pooled RMSLE improves by more than 2% and the fold-consistency requirement is satisfied.
+#### 7.4. Model-Selection Criterion
 
-#### 7.4. Final Model Comparison
+For N forecast observations, the pooled RMSLE is:
 
-The primary model-selection criterion is pooled RMSLE across all validation observations.
+```text
+RMSLE = sqrt((1/N) * sum_i [log(1 + predicted_sales_i) - log(1 + actual_sales_i)]^2)
+```
 
-Additional evaluation metrics include:
+Pooled RMSLE is calculated from all observation-level squared log errors, not as the arithmetic mean of fold RMSLE values. It is the primary forecasting-configuration selection criterion.
 
-- Individual fold RMSLE.
-- Mean and standard deviation of fold RMSLE.
-- Worst-fold RMSLE.
-- Product-family RMSLE.
-- Forecast-horizon RMSLE.
-- Estimation failure counts.
-- Fallback frequencies.
-- Execution times.
+Additional reported summaries include individual fold RMSLE, mean and standard deviation of fold RMSLE, worst-fold RMSLE, product-family RMSLE, forecast-horizon RMSLE, fitting failures, fallback statuses and execution times.
 
-The model with the lowest pooled RMSLE is selected, with simpler specifications preferred in the event of a numerical tie.
-
-When multiple regression approaches are enabled, the adaptive family-level model is also considered.
-
-When VAR is enabled, the baseline SARIMA and SARIMA–VAR forecasts are evaluated using identical validation observations.
+If multiple pooling structures are enabled, the adaptive model may also be compared. If VAR is enabled, its forecasts and the corresponding baseline SARIMA forecasts are scored on identical observations. Neither alternative is enabled in the completed experiment.
 
 ### 8. Final Full-Dataset Estimation
-
-After model selection, the winning specification is refitted using all eligible historical observations through August 15, 2017, under the default setting:
 
 ```r
 final_use_full_history <- TRUE
 ```
 
-The fitted model generates predictions for August 16–31, 2017.
+The selected specification is refitted using all eligible historical observations from January 1, 2013 through August 15, 2017. Global regression coefficients and individual SARIMA orders and parameters are estimated again under the selected configuration and A0 bounds. The final forecasts cover August 16–31, 2017.
 
-The final submission, `finaldat.csv`, contains exactly 28,512 observations with columns `id` and `sales`, following the original test dataset ordering.
+The submission [`model_demo/finaldat.csv`](model_demo/finaldat.csv) contains exactly 28,512 rows with columns `id` and `sales` in the original test-data ordering. All predictions are finite and nonnegative. Its recorded Kaggle RMSLE is **0.40954**.
 
-All predictions are finite and nonnegative.
-
-Setting `final_use_full_history = FALSE` allows the selected historical-window policy to be retained during final estimation.
+Setting `final_use_full_history = FALSE` retains the selected historical-window policy instead of the default full-history refit. The completed experiment uses the default full history.
 
 ### 9. Configurable Parameters
 
@@ -507,6 +434,9 @@ Setting `final_use_full_history = FALSE` allows the selected historical-window p
 | `rolling_window` | 730 |
 | `short_history` | 365 |
 | `min_history` | 60 |
+| `inactive_history` | 365 |
+| `inactive_tail` | 91 |
+| `inactive_fraction` | 0.9 |
 | `final_use_full_history` | `TRUE` |
 
 #### Statistical Inference
@@ -546,17 +476,15 @@ Setting `final_use_full_history = FALSE` allows the selected historical-window p
 | `start_rule` | 0.02 |
 | `improving_fraction` | 0.75 |
 | `tie_tolerance` | 1e-8 |
-| `workers` | 4 |
+| `workers` | 4 (configurable via `STORE_SALES_WORKERS`) |
 
-The framework also provides a reusable `fit_model()` function for evaluating individual model configurations.
-
-For example, all three regression structures can be evaluated using:
+The framework also provides a reusable `fit_model()` function for evaluating individual configurations. To enable all three pooling structures, set:
 
 ```r
 approaches <- c("global", "family", "series")
 ```
 
-Rolling validation with optional VAR can be configured using:
+To enable rolling validation and the VAR extension, set:
 
 ```r
 validation <- "rolling"
@@ -564,125 +492,135 @@ nrolling <- 8L
 try.var <- TRUE
 ```
 
+These optional settings do not reproduce the completed experiment. The original default settings should be retained when reproducing the final submitted model.
+
 ### 10. Parallel Computing and Caching
 
-The implementation supports parallel estimation using PSOCK clusters and load-balanced task distribution.
+The implementation uses PSOCK clusters and load-balanced task distribution to parallelize pilot SARIMA identification and individual residual-model estimation. The completed experiment used four workers.
 
-Computationally expensive pilot SARIMA identification and individual series estimation are distributed across configurable parallel workers.
+Intermediate cache files contain sample definitions, pilot diagnostics, identified orders, bootstrap results, validation predictions, series-specific orders, optional VAR results and final forecasts. Cache keys incorporate the implementation version, source fingerprint, dataset fingerprints, R version, `forecast` package version and stage-specific inputs/settings. Other package versions are not fully captured by these keys.
 
-Intermediate results are stored in versioned cache directories, including:
-
-- Sample definitions.
-- Pilot statistical diagnostics.
-- Identified SARIMA orders.
-- Bootstrap results.
-- Validation predictions.
-- Series-specific model orders.
-- VAR results.
-- Final forecasts.
-
-Cache keys incorporate implementation versions, source-code fingerprints, dataset fingerprints, model configurations, R versions and forecast package versions.
-
-The workflow records execution times for statistical inference, regression estimation, SARIMA identification, coefficient estimation, forecasting, model selection and final fitting.
+The workflow records stage elapsed times and, where available, the original elapsed times of cached computations and summed worker times. Cache-access time, summed worker time and total elapsed wall time measure different quantities and should not be interpreted interchangeably.
 
 ### 11. Model Demo Files
 
 | File | Description |
 |---|---|
-| [`selection.Rmd`](model_demo/selection.Rmd) | Complete statistical analysis and forecasting implementation |
-| [`finaldat.csv`](model_demo/finaldat.csv) | Kaggle submission achieving RMSLE 0.40954 |
-| [`selection_v2_results_36e815452fb2.rds`](model_demo/selection_v2_results_36e815452fb2.rds) | Saved statistical diagnostics, selected model specifications, validation results and execution times |
-| [`selection_cache_selection-v2.0.0/`](model_demo/selection_cache_selection-v2.0.0/) | Cached statistical inference and intermediate estimation results |
+| [`selection.Rmd`](model_demo/selection.Rmd) | Updated statistical analysis and forecasting implementation |
+| [`finaldat.csv`](model_demo/finaldat.csv) | Final submission with recorded Kaggle RMSLE of 0.40954 |
+| [`selection_v2_results_36e815452fb2.rds`](model_demo/selection_v2_results_36e815452fb2.rds) | Saved model configurations, forecasts, diagnostics, validation results and execution times |
+| [`selection_cache_selection-v2.0.0/`](model_demo/selection_cache_selection-v2.0.0/) | Intermediate cached statistical inference and estimation results |
 
-The dataset archive is available in the root directory of the Kaggle branch and is not duplicated in `model_demo`.
+The dataset archive is located in the root of the Kaggle branch and is not duplicated in `model_demo`.
+
+The archived final submission has Git blob ID:
+
+```text
+a8faaffb51283bf2e41dd8633ec40d3910192996
+```
+
+The saved RDS submission and archived CSV have matching predictions. The Git blob ID identifies the archived file; the recorded Kaggle score is reported separately and is not independently derivable from the submission without the competition's held-out outcomes.
 
 ### 12. Reproducing the Analysis
+
+#### 12.1. Setup and Execution
 
 Install the required R packages:
 
 ```r
-install.packages(c(
-    "forecast",
-    "tseries",
-    "digest",
-    "knitr",
-    "rmarkdown"
-))
+install.packages(c("forecast", "tseries", "digest", "knitr", "rmarkdown"))
 ```
 
-Extract the dataset:
+From the root of the Kaggle branch, extract the competition datasets into `model_demo`:
 
 ```bash
 cd model_demo
-
-unzip ../store-sales-time-series-forecasting.zip \
-    -d store-sales-time-series-forecasting
+unzip ../store-sales-time-series-forecasting.zip -d store-sales-time-series-forecasting
 ```
 
-Ensure that the required CSV files are directly inside the extracted data directory. Alternatively, specify the dataset location through the `STORE_SALES_DATA` environment variable.
+Ensure the seven required CSV files are directly inside the extracted directory: `train.csv`, `test.csv`, `stores.csv`, `oil.csv`, `holidays_events.csv`, `transactions.csv` and `sample_submission.csv`. Alternatively, set `STORE_SALES_DATA` to their directory.
 
-Run the analysis:
+The saved submission is protected against accidental overwrite. Before executing a new experiment, use a separate working copy or archive the existing `finaldat.csv` while preserving the original artifact.
 
 ```bash
-STORE_SALES_WORKERS=4 Rscript \
-    -e 'rmarkdown::render("selection.Rmd")'
+STORE_SALES_WORKERS=4 Rscript -e 'rmarkdown::render("selection.Rmd")'
 ```
 
-The existing `finaldat.csv` must be preserved or renamed before running another experiment because the implementation prevents accidental overwriting.
+A complete run can be computationally expensive. The completed experiment reused compatible cached estimations after correcting a forecast-date assertion (normalizing the date vectors to the same integer representation). This correction did not change the fitting procedure. A new run using the current source fingerprint may recompute cached estimations; the saved RDS records the compatibility adjustment.
 
-#### Accessing Saved Results
+The exact R and package versions from the original run are not fully recorded in the saved result. A fresh execution in another environment is therefore not guaranteed to reproduce identical numerical predictions. For subsequent runs, record `sessionInfo()` and preserve the source and input fingerprints alongside the results.
 
-The saved results can be inspected without repeating the estimation procedure.
+#### 12.2. Inspecting the Saved Results Without Refitting
+
+Run the following R commands from `model_demo`. No forecasting models need to be refitted to inspect the completed experiment.
 
 ```r
-result <- readRDS(
-    "selection_v2_results_36e815452fb2.rds"
-)
-
+result <- readRDS("selection_v2_results_36e815452fb2.rds")
 sel <- result$selection
+model <- sel$fits[[sel$winner]]
 
-# Selected model
+# Selected model and configuration
 sel$winner
+model$spec
+model$limits
+model$windows
 
-# Inferred SARIMA search bounds
+# Sampling-based statistical inference
 sel$common_limits
-
-# Statistical inference
 sel$inference$global$summaries
 sel$inference$global$uncertainty
 sel$inference$global$coverage
 sel$inference$global$sampled_orders
+length(sel$inference$global$failures)
 
-# Selected specification
-model <- sel$fits[[sel$winner]]
-model$spec
-
-# Validation results
-model$scores
-model$windows
-
-# Covariate elimination
-sel$a2$global
-
-# Training-history selection
+# A1–A3 results
+vapply(sel$a1$global, function(m) m$scores$pooled, numeric(1))
+lapply(sel$a2$global, function(step) step$decision)
 sel$a3$global$adopted
 
-# Final fitting time
+# Historical model-selection results
+model$scores
+p <- model$predictions
+sqrt(mean((log1p(p$pred) - log1p(p$actual))^2))
+
+# Final estimation and submission
+lapply(result$final_runs, function(f) table(f$status))
 result$final_elapsed
+result$cache_compatibility
+
+# Check archived submission against saved predictions
+submission <- read.csv("finaldat.csv")
+stopifnot(
+    identical(names(submission), c("id", "sales")),
+    nrow(submission) == 28512L,
+    !anyDuplicated(submission$id),
+    all(is.finite(submission$sales)),
+    all(submission$sales >= 0),
+    identical(submission$id, result$submission$id),
+    isTRUE(all.equal(submission$sales, result$submission$sales))
+)
 ```
 
-The completed experiment reused compatible cached results after correcting a forecast-date assertion. Consequently, a new execution using the current source fingerprint may recompute cached estimations. The saved RDS object records the completed experiment.
+To reproduce the archived predictions, the selected feature specification, SARIMA search bounds, estimation rules, training dates and computational environment must be preserved. The saved results document the selection procedure; inspecting them does not require repeating A0–A3.
 
 ### 13. Statistical Limitations
 
-The inferred SARIMA search bounds depend on the pilot sample, reference regression and statistical identification procedure. They do not guarantee simultaneous coverage of the true orders for all individual time series.
+**Model selection and internal evaluation.** The same two expanding-window folds are used for A1–A3 and for reporting the selected model's internal RMSLE. There is no separate internal test set. Repeated tuning on these observations may make the pooled model-selection RMSLE optimistic; it should not be interpreted as an unbiased estimate of generalization performance. The limited number of forecast dates and temporal dependence also limit the strength of statistical comparisons.
 
-Store-cluster bootstrap inference does not fully account for model-identification uncertainty or common shocks across stores.
+**Competition evaluation.** The reported Kaggle RMSLE is based on the competition's held-out outcomes, which are not available for observation-level error analysis here. Comparing multiple Kaggle submissions and retaining a model partly on the basis of leaderboard performance may introduce leaderboard-based selection bias. The observed improvement over the original global model is descriptive and does not establish statistically significant superiority or absence of overfitting.
 
-Repeated model selection on the same validation observations may produce optimistic internal validation scores.
+**SARIMA order inference.** The inferred bounds depend on the pilot sample, reference regression, screening rules, feasible search caps and successfully identified models. Marginal empirical quantiles do not guarantee simultaneous coverage of the true orders for every store–family series. Failed pilot identifications are excluded from order aggregation. Stepwise and approximate searches need not find the global optimum over all possible SARIMA specifications.
 
-VAR screening identifies lagged predictive associations rather than causal relationships.
+**Bootstrap assumptions.** The store-cluster bootstrap treats stores as exchangeable clusters and resamples previously identified orders. It does not fully account for uncertainty from model identification or common shocks and dependencies across stores. Its nominal confidence levels should be interpreted cautiously. Under the default quantile aggregation, the bootstrap uncertainty estimates are diagnostic rather than the basis for the final search bounds.
 
-The final full-history estimation may use a different historical-window length from the validation model.
+**Post-selection diagnostics.** ADF, KPSS, OCSB, ACF and PACF are used as screening procedures on estimated regression residuals. Coefficient significance tests, likelihood-ratio diagnostics and Ljung–Box tests are applied after data-dependent SARIMA identification. Their nominal statistical interpretations do not fully account for selection or estimation uncertainty; they provide exploratory evidence rather than confirmatory inference. In particular, a conventional likelihood-ratio chi-squared approximation is not guaranteed to be reliable for every selected ARMA specification.
 
-The completed experiment evaluates the global regression–SARIMA model using two-fold expanding-window validation. Other regression pooling structures, rolling-window validation and the optional VAR extension are implemented and have passed lightweight checks, but require separate full-panel experiments to evaluate their forecasting performance.
+**Regression and residual modeling.** The pooled OLS and SARIMA models are estimated sequentially rather than by joint maximum likelihood. Global pooling constrains the slopes to be shared across heterogeneous series. Solving the global normal equations can amplify numerical conditioning problems, and residual interpolation may smooth historical dependence. These are modeling and numerical limitations, not established errors in the saved forecasts. The back-transformation is chosen for the logarithmic loss criterion and is not a bias-corrected conditional mean forecast on the sales scale.
+
+**Future covariate availability.** The forecasts are conditional on the supplied promotion schedules and calendar covariates. Oil-enabled candidate models use supplied realized oil prices on forecast dates. Although the final model excludes oil, such information can affect the configuration search. In a real-time application, unknown future covariates would need to be forecast separately or replaced by information available at the forecast origin.
+
+**Training-history consistency.** Model selection starts with a 730-day historical window, while the final model is refitted using all eligible observations from January 2013. The validation score therefore does not directly evaluate the exact full-history deployment policy. Under the default global expanding-window configuration, the A3 history comparison is informative about historical-window sensitivity but does not determine the final training start date.
+
+**Optional configurations.** VAR screening identifies lagged predictive associations, not causal relationships. Its inner chronological ridge-validation split is not fully independent of the preceding lag screen. Other pooling structures, rolling validation and the optional VAR extension are implemented and have passed lightweight checks, but were not included in the completed full-panel experiment with the updated framework. Their forecasting performance would require separate evaluation.
+
+**Reproducibility.** The saved configuration, historical predictions, final submission and cache records document the completed experiment. Exact numerical reproduction may depend on R, package versions, numerical libraries and cached-fit provenance. Static inspection and saved-result verification do not substitute for an independent fresh execution.
