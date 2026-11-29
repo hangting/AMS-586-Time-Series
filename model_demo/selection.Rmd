@@ -1,0 +1,1278 @@
+---
+title: "Store Sales: Covariate and Start-Date Selection"
+author: "AMS 586"
+output:
+  html_document:
+    toc: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+if (!requireNamespace("forecast", quietly = TRUE)) stop("Install package 'forecast'.")
+```
+
+# 1. Settings
+
+```{r settings}
+approaches <- "global"
+try.var <- FALSE
+validation <- "cv"
+nfold <- 2L
+nrolling <- 8L
+seed <- 123L
+h <- 16L
+seasonal_period <- 7L
+pilot_stores_per_family <- 5L
+pilot_repetitions <- 3L
+pilot_min_history <- 180L
+alpha <- 0.05
+p_adjust_method <- "holm"
+acf_max_lag <- 84L
+lag_quantile <- 0.90
+bootstrap_B <- 1000L
+confidence_level <- 0.95
+aggregation <- "quantile"
+common_bounds <- TRUE
+pilot_caps <- c(p = 14L, q = 14L, P = 6L, Q = 6L)
+max_d <- 1L
+max_D <- 1L
+ic <- "aicc"
+allowdrift <- FALSE
+search_models <- 60L
+search_approximation <- TRUE
+sample_train_days <- 730L
+rolling_window <- 730L
+short_history <- 365L
+min_history <- 60L
+inactive_history <- 365L
+inactive_tail <- 91L
+inactive_fraction <- 0.9
+var_group <- "family"
+var_penalties <- c(0.01, 0.1, 1)
+var_min_history <- 180L
+var_max_lag <- 14L
+var_max_series <- 24L
+drop_rule <- 0.005
+start_rule <- 0.02
+improving_fraction <- 0.75
+tie_tolerance <- 1e-8
+final_use_full_history <- TRUE
+workers <- as.integer(Sys.getenv("STORE_SALES_WORKERS", "4"))
+last_validation <- as.Date("2017-08-15")
+start_full <- as.Date("2013-01-01")
+grid <- expand.grid(K = 1:3, oil = c(TRUE, FALSE), payday = c(TRUE, FALSE))
+blocks_all <- c("holidays", "christmas", "mothers", "quake", "promo_gap")
+
+setting_names <- ls()
+setting_names <- intersect(setting_names, c(
+  "seed", "h", "seasonal_period", "pilot_stores_per_family", "pilot_repetitions",
+  "pilot_min_history", "alpha", "p_adjust_method", "acf_max_lag", "lag_quantile",
+  "bootstrap_B", "confidence_level", "aggregation", "common_bounds", "pilot_caps",
+  "max_d", "max_D", "ic", "allowdrift", "search_models", "search_approximation", "sample_train_days",
+  "rolling_window", "short_history", "min_history", "inactive_history", "inactive_tail",
+  "inactive_fraction", "var_group", "var_penalties", "var_min_history", "var_max_lag",
+  "var_max_series", "drop_rule", "start_rule", "improving_fraction", "tie_tolerance",
+  "final_use_full_history", "last_validation", "start_full", "grid", "blocks_all"))
+cfg <- mget(setting_names)
+elapsed <- function() proc.time()[["elapsed"]]
+whole <- function(x, minimum = 1) {
+  stopifnot(is.numeric(x), length(x) > 0L, all(is.finite(x)), all(x >= minimum),
+    all(x == floor(x)), all(x <= .Machine$integer.max))
+}
+validate_settings <- function(cfg) {
+  positive <- c("h", "pilot_stores_per_family", "pilot_repetitions", "pilot_min_history",
+    "acf_max_lag", "bootstrap_B", "search_models", "sample_train_days", "rolling_window",
+    "short_history", "min_history", "inactive_history", "inactive_tail", "var_min_history",
+    "var_max_lag", "var_max_series")
+  for (name in positive) {
+    stopifnot(length(cfg[[name]]) == 1L)
+    whole(cfg[[name]])
+  }
+  for (name in c("seed", "max_d", "max_D", "seasonal_period")) {
+    stopifnot(length(cfg[[name]]) == 1L)
+    whole(cfg[[name]], if (name == "seasonal_period") 2L else 0L)
+  }
+  whole(cfg$pilot_caps, 0L)
+  stopifnot(identical(names(cfg$pilot_caps), c("p", "q", "P", "Q")))
+  for (name in c("alpha", "lag_quantile", "confidence_level", "inactive_fraction",
+                 "drop_rule", "start_rule", "improving_fraction")) {
+    x <- cfg[[name]]
+    stopifnot(length(x) == 1L, is.finite(x), x > 0, x <= 1)
+  }
+  for (name in c("common_bounds", "allowdrift", "search_approximation", "final_use_full_history")) {
+    stopifnot(is.logical(cfg[[name]]), length(cfg[[name]]) == 1L, !is.na(cfg[[name]]))
+  }
+  stopifnot(cfg$alpha < 1, cfg$confidence_level < 1, cfg$var_max_series >= 2,
+    cfg$min_history >= 3, cfg$pilot_min_history >= cfg$min_history,
+    cfg$var_min_history >= 10, cfg$short_history >= cfg$min_history,
+    cfg$sample_train_days >= cfg$min_history, cfg$rolling_window >= cfg$min_history,
+    length(cfg$tie_tolerance) == 1L, is.finite(cfg$tie_tolerance), cfg$tie_tolerance >= 0,
+    length(cfg$var_penalties) > 0, all(is.finite(cfg$var_penalties)), all(cfg$var_penalties > 0),
+    nrow(cfg$grid) > 0, is.logical(cfg$grid$oil), is.logical(cfg$grid$payday),
+    !anyNA(cfg$grid), all(cfg$blocks_all %in% c("holidays", "christmas", "mothers", "quake", "promo_gap")),
+    !anyDuplicated(cfg$blocks_all), inherits(cfg$last_validation, "Date"),
+    inherits(cfg$start_full, "Date"), cfg$last_validation > cfg$start_full)
+  whole(cfg$grid$K)
+  match.arg(cfg$ic, c("aicc", "aic", "bic"))
+  match.arg(cfg$p_adjust_method, p.adjust.methods)
+  match.arg(cfg$aggregation, c("mean", "median", "quantile", "maximum", "bootstrap"))
+  match.arg(cfg$var_group, c("family", "store"))
+  invisible(cfg)
+}
+validate_settings(cfg)
+whole(workers)
+whole(nfold)
+whole(nrolling)
+stopifnot(length(nfold) == 1L, length(nrolling) == 1L, length(workers) == 1L,
+  is.logical(try.var), length(try.var) == 1L, !is.na(try.var))
+validation <- match.arg(validation, c("cv", "rolling"))
+approaches <- unique(match.arg(approaches, c("global", "family", "series"), several.ok = TRUE))
+```
+# 2. Data import
+
+Same loading step and object names as `storesales.rmd`.
+
+```{r read-data}
+data_dir <- Sys.getenv("STORE_SALES_DATA", "store-sales-time-series-forecasting")
+if (!dir.exists(data_dir)) stop("Knit from the Kaggle folder containing the data directory.")
+csv_files <- sort(list.files(data_dir, pattern = "\\.csv$", full.names = TRUE))
+datasets <- setNames(lapply(csv_files, function(path) {
+  x <- read.csv(path, stringsAsFactors = FALSE)
+  if ("date" %in% names(x)) x$date <- as.Date(x$date)
+  x
+}), tools::file_path_sans_ext(basename(csv_files)))
+required <- c("train", "test", "stores", "oil", "holidays_events",
+              "transactions", "sample_submission")
+stopifnot(all(required %in% names(datasets)))
+train <- datasets$train; test <- datasets$test; stores <- datasets$stores
+holidays_events <- datasets$holidays_events; oil <- datasets$oil
+# Data correction: Good Friday 2013 was March 29 (the file has April 29, a Monday)
+holidays_events$date[holidays_events$description == "Viernes Santo" &
+  holidays_events$date == as.Date("2013-04-29")] <- as.Date("2013-03-29")
+```
+
+# 3. Covariates
+
+All covariates are built on a store-by-date calendar from 2013-01-01 to
+2017-08-31; promotions are added per row.
+
+| Group | Covariates | Role |
+|---|---|---|
+| Fixed | trend, weekday dummies, log(1 + promotions) | always included |
+| Tested (A1) | 1 to 3 annual Fourier pairs; smoothed oil; payday dummies (15th, month end) | best combination by pooled RMSLE |
+| Block `holidays` | one dummy per national holiday (its transfers included); bridge days; make-up workdays; one regional/local holiday dummy | default; removing it reverts to the single holiday flag of `storesales.rmd` |
+| Block `christmas` | holiday shopping season (Dec 16 to 24, 26, 30, 31, Jan 2 to 3); January 1 | default |
+| Block `mothers` | Mother's Day | default |
+| Block `quake` | first week after the 2016 earthquake (all stores); 8 weeks (Manabí stores) | default |
+| Block `promo_gap` | before April 2014, when promotions were not recorded | default |
+
+Smoothed oil is the mean of the last 30 available prices, carried forward to
+weekends and missing days.
+
+`make_holiday_calendar` is copied unchanged from `storesales.rmd`; it gives
+the single holiday flag used when the `holidays` block is removed.
+
+```{r storesales-holiday-function}
+make_holiday_calendar <- function(stores, events, dates) {
+  stopifnot(!anyDuplicated(stores$store_nbr))
+  out <- expand.grid(date = dates, store_nbr = stores$store_nbr)
+  out$date <- as.Date(out$date, origin = "1970-01-01")
+  out$holiday <- 0L; out$workday <- 0L
+  eligible <- !is.na(events$transferred) &
+    tolower(as.character(events$transferred)) == "false"
+  e <- events[eligible & events$type %in%
+    c("Holiday", "Transfer", "Additional", "Bridge", "Work Day"), ]
+  for (i in seq_len(nrow(e))) {
+    st <- switch(e$locale[i], National = stores$store_nbr,
+      Regional = stores$store_nbr[stores$state == e$locale_name[i]],
+      Local = stores$store_nbr[stores$city == e$locale_name[i]], integer())
+    ix <- out$date == e$date[i] & out$store_nbr %in% st
+    field <- if (e$type[i] == "Work Day") "workday" else "holiday"
+    out[[field]][ix] <- 1L
+  }
+  stopifnot(!anyDuplicated(paste(out$date, out$store_nbr)))
+  out
+}
+```
+
+```{r calendar}
+dates <- seq(start_full, max(test$date), by = "day")
+cal <- expand.grid(date = dates, store_nbr = stores$store_nbr)
+cal$date <- as.Date(cal$date, origin = "1970-01-01")
+cal_state <- stores$state[match(cal$store_nbr, stores$store_nbr)]
+time <- as.numeric(cal$date - start_full)
+
+C <- data.frame(trend = time / 365.25)
+weekday <- (as.integer(cal$date) + 3L) %% 7L + 1L            # 1 = Monday, as in storesales.rmd
+for (k in 2:7) C[[paste0("wd", k)]] <- as.integer(weekday == k)
+for (k in seq_len(max(grid$K))) {
+  C[[paste0("sin", k)]] <- sin(2 * pi * k * time / 365.25)
+  C[[paste0("cos", k)]] <- cos(2 * pi * k * time / 365.25)
+}
+C$payday15   <- as.integer(format(cal$date, "%d") == "15")
+C$payday_end <- as.integer(format(cal$date + 1L, "%m") != format(cal$date, "%m"))
+
+# Oil: trailing mean of the last 30 available prices
+o  <- oil[!is.na(oil$dcoilwtico), ]; o <- o[order(o$date), ]
+cs <- cumsum(o$dcoilwtico); n_obs <- seq_along(cs)
+ma <- ifelse(n_obs > 30, (cs - c(rep(0, 30), head(cs, -30))) / 30, cs / n_obs)
+oil_index <- findInterval(cal$date, o$date)
+C$oil <- c(0, ma)[1L + oil_index]
+
+# Single holiday flag and make-up workdays (storesales.rmd definition)
+hc <- make_holiday_calendar(stores, holidays_events, dates)
+m  <- match(paste(cal$date, cal$store_nbr), paste(hc$date, hc$store_nbr))
+C$hol_coarse <- hc$holiday[m]
+C$workday    <- hc$workday[m]
+
+# Detailed holidays
+ev <- holidays_events[!is.na(holidays_events$transferred) &
+  tolower(as.character(holidays_events$transferred)) == "false", ]
+flag <- function(rows) {
+  out <- integer(nrow(cal))
+  for (i in seq_len(nrow(rows))) {
+    st <- switch(rows$locale[i], National = stores$store_nbr,
+      Regional = stores$store_nbr[stores$state == rows$locale_name[i]],
+      Local = stores$store_nbr[stores$city == rows$locale_name[i]], integer())
+    out[cal$date == rows$date[i] & cal$store_nbr %in% st] <- 1L
+  }
+  out
+}
+nat_names <- c(carnaval = "Carnaval", viernes_santo = "Viernes Santo",
+  trabajo = "Dia del Trabajo", pichincha = "Batalla de Pichincha",
+  primer_grito = "Primer Grito de Independencia", guayaquil = "Independencia de Guayaquil",
+  difuntos = "Dia de Difuntos", cuenca = "Independencia de Cuenca")
+nat <- ev[ev$locale == "National" & ev$type %in% c("Holiday", "Transfer"), ]
+nat$name <- sub("^Traslado ", "", nat$description)
+for (k in names(nat_names)) C[[paste0("nat_", k)]] <- flag(nat[nat$name == nat_names[k], ])
+C$bridge    <- flag(ev[ev$type == "Bridge", ])
+C$local_hol <- flag(ev[ev$locale %in% c("Regional", "Local") &
+  ev$type %in% c("Holiday", "Transfer", "Additional", "Bridge"), ])
+
+# Christmas and New Year
+md <- format(cal$date, "%m-%d")
+C$season <- as.integer(md %in% c(sprintf("12-%02d", 16:24), "12-26", "12-30", "12-31", "01-02", "01-03"))
+C$jan1   <- as.integer(md == "01-01")
+
+# Mother's Day, earthquake, unrecorded promotions
+C$mothers      <- flag(ev[ev$type == "Event" & ev$description == "Dia de la Madre", ])
+C$quake_nat    <- as.integer(cal$date >= as.Date("2016-04-16") & cal$date <= as.Date("2016-04-22"))
+C$quake_manabi <- as.integer(cal$date >= as.Date("2016-04-16") & cal$date <= as.Date("2016-06-10") &
+  cal_state == "Manabi")
+C$promo_gap    <- as.integer(cal$date < as.Date("2014-04-01"))
+
+C <- as.matrix(C)
+cal_key <- paste(cal$date, cal$store_nbr)
+```
+
+A specification is the Fourier count `K`, whether oil and paydays are in,
+and which default blocks are in:
+
+```{r spec}
+spec_cols <- function(spec) {
+  b <- spec$blocks
+  c("trend", paste0("wd", 2:7), "promo",
+    as.vector(rbind(paste0("sin", seq_len(spec$K)), paste0("cos", seq_len(spec$K)))),
+    if (spec$oil) "oil",
+    if (spec$payday) c("payday15", "payday_end"),
+    if ("holidays" %in% b) c(paste0("nat_", names(nat_names)), "bridge", "workday", "local_hol")
+      else c("hol_coarse", "workday"),
+    if ("christmas" %in% b) c("season", "jan1"),
+    if ("mothers" %in% b) "mothers",
+    if ("quake" %in% b) c("quake_nat", "quake_manabi"),
+    if ("promo_gap" %in% b) "promo_gap")
+}
+spec_label <- function(spec) paste0("K=", spec$K, if (spec$oil) ", oil", if (spec$payday) ", paydays",
+  "; blocks: ", if (length(spec$blocks)) paste(spec$blocks, collapse = ", ") else "none")
+```
+# 4. Modelling data
+
+The panel holds the training rows from 2013 and the Kaggle test rows (sales
+unknown), so the same code later produces the submission. In each run, a
+series' rows before its first sale up to the training cut-off are excluded
+from fitting.
+
+```{r panel}
+panel <- rbind(train[train$date >= start_full, c("id", "date", "store_nbr", "family", "sales", "onpromotion")],
+  data.frame(test[, c("id", "date", "store_nbr", "family")], sales = NA_real_, onpromotion = test$onpromotion))
+panel$key <- paste(panel$store_nbr, panel$family, sep = " | ")
+panel$z   <- log1p(panel$sales)
+panel$ci  <- match(paste(panel$date, panel$store_nbr), cal_key)
+stopifnot(!anyNA(panel$ci))
+family_rows <- split(seq_len(nrow(panel)), panel$family)
+
+build_X <- function(rows, cols) {
+  X <- C[panel$ci[rows], setdiff(cols, "promo"), drop = FALSE]
+  if ("promo" %in% cols) X <- cbind(X, promo = log1p(panel$onpromotion[rows]))
+  X
+}
+```
+
+```{r sample-cache}
+if (!requireNamespace("digest", quietly = TRUE)) stop("Install package 'digest'.")
+implementation <- "selection-v2.0.0"
+source_path <- Sys.getenv("STORE_SALES_SOURCE", "")
+if (!nzchar(source_path)) source_path <- knitr::current_input(dir = TRUE)
+source_hash <- if (length(source_path) && file.exists(source_path)) tools::md5sum(source_path)[[1]] else implementation
+fingerprint <- tools::md5sum(csv_files)
+cache_dir <- paste0("selection_cache_", implementation)
+atomic_save <- function(object, file, replace = TRUE) {
+  tmp <- tempfile(tmpdir = dirname(file))
+  on.exit(unlink(tmp))
+  saveRDS(object, tmp)
+  ok <- if (replace) file.rename(tmp, file) else file.link(tmp, file)
+  if (!ok) stop("Could not publish ", file)
+}
+cached <- function(stage, key, compute) {
+  folder <- file.path(cache_dir, stage)
+  dir.create(folder, recursive = TRUE, showWarnings = FALSE)
+  file <- file.path(folder, paste0(digest::digest(list(implementation, source_hash,
+    fingerprint, packageVersion("forecast"), getRversion(), key)), ".rds"))
+  t0 <- elapsed()
+  if (file.exists(file)) {
+    saved <- tryCatch(readRDS(file), error = function(e) NULL)
+    if (!is.null(saved)) return(list(value = saved$value, hit = TRUE,
+      elapsed = elapsed() - t0, original_seconds = saved$seconds))
+  }
+  value <- compute()
+  seconds <- elapsed() - t0
+  atomic_save(list(value = value, seconds = seconds), file)
+  list(value = value, hit = FALSE, elapsed = elapsed() - t0, original_seconds = seconds)
+}
+sample_definition <- function(validation, nfold, nrolling, cfg) {
+  count <- if (validation == "cv") nfold else nrolling
+  cached("sample", list(validation, count, cfg$h, cfg$sample_train_days,
+                       cfg$last_validation, cfg$start_full), function() {
+    origins <- cfg$last_validation - cfg$h * rev(seq_len(count))
+    start <- max(cfg$start_full, min(origins) - cfg$sample_train_days + 1L)
+    in_sample <- train$date >= start & train$date <= cfg$last_validation
+    in_training <- in_sample & train$date <= min(origins)
+    stopifnot(as.integer(min(origins) - start + 1) >= cfg$min_history,
+      all(origins %in% train$date), cfg$last_validation %in% train$date)
+    list(origins = origins, start = start, end = cfg$last_validation,
+      original_dimensions = dim(train), sample_dimensions = c(sum(in_sample), ncol(train)),
+      training_rows = sum(in_training), validation_rows = sum(in_sample & !in_training),
+      eligible_series = length(unique(paste(train$store_nbr[in_training & train$sales > 0],
+        train$family[in_training & train$sales > 0]))),
+      stores = length(unique(train$store_nbr[in_sample])),
+      families = length(unique(train$family[in_sample])),
+      percent = 100 * mean(in_sample))
+  })
+}
+```
+
+# 5. A0. Sampling-based inference
+
+Each repetition samples stores within family. The pilot regression uses the
+complete permitted training panel. Each selected residual series is examined
+once, even when multiple repetitions select it.
+
+OCSB screens seasonal differencing at its tabulated critical level. For ordinary
+differencing, ADF tests a unit-root null and KPSS tests a stationarity null.
+Increase the ordinary order only when KPSS rejects and ADF fails to reject.
+When the tests disagree on the need to difference, retain the lower order.
+Bartlett standard errors for the ACF account for correlation at shorter lags.
+PACF uses the asymptotic standard error for testing lags beyond an AR cutoff.
+Adjusted tests screen candidate orders for likelihood-based model comparison.
+
+```{r pilot}
+pilot_design <- function(sample, cfg) {
+  cached("pilot-samples", list(sample, cfg$seed, cfg$pilot_min_history,
+    cfg$pilot_stores_per_family, cfg$pilot_repetitions), function() {
+    origin <- min(sample$origins)
+    rows <- which(panel$date >= sample$start & panel$date <= origin & !is.na(panel$sales))
+    groups <- split(rows, panel$key[rows])
+    eligible <- do.call(rbind, lapply(groups, function(i) {
+      positive <- i[panel$sales[i] > 0]
+      first <- if (length(positive)) min(panel$date[positive]) else as.Date(NA)
+      n <- if (length(positive)) sum(panel$date[i] >= first) else 0L
+      data.frame(key = panel$key[i[1]], store = panel$store_nbr[i[1]],
+        family = panel$family[i[1]], first = first, last = max(panel$date[i]),
+        observations = n, eligible = n >= cfg$pilot_min_history)
+    }))
+    strata <- split(which(eligible$eligible), eligible$family[eligible$eligible])
+    set.seed(cfg$seed)
+    draws <- lapply(seq_len(cfg$pilot_repetitions), function(rep) {
+      i <- unlist(lapply(strata, function(s) s[sample.int(length(s),
+        min(length(s), cfg$pilot_stores_per_family))]))
+      data.frame(repetition = rep, eligible[i, , drop = FALSE])
+    })
+    if (!length(strata)) stop("A0 has no eligible series. Review pilot_min_history and sample_train_days.")
+    list(draws = do.call(rbind, draws), eligibility = eligible,
+      start = sample$start, origin = origin)
+  })
+}
+
+lag_screen <- function(e, cfg) {
+  if (!requireNamespace("tseries", quietly = TRUE)) stop("Install package 'tseries'.")
+  if (length(e) < 10 || !is.finite(sd(e)) || sd(e) < sqrt(.Machine$double.eps))
+    stop("Degenerate pilot residuals")
+  m <- cfg$seasonal_period
+  seasonal <- list()
+  D <- 0L
+  z <- e
+  while (D < cfg$max_D && length(z) > 3L * m) {
+    ocsb <- tryCatch(forecast::ocsb.test(z, maxlag = min(3L, length(z) %/% 10L)),
+      error = function(e) list(error = conditionMessage(e)))
+    ocsb$fitted.model <- NULL
+    seasonal[[D + 1L]] <- ocsb
+    if (is.null(ocsb$statistics) || !isTRUE(ocsb$statistics > ocsb$critical)) break
+    D <- D + 1L
+    z <- diff(z, lag = m)
+  }
+  ordinary <- list()
+  d <- 0L
+  repeat {
+    adf <- tryCatch(suppressWarnings(tseries::adf.test(z)), error = identity)
+    kpss <- tryCatch(suppressWarnings(tseries::kpss.test(z, null = "Level")), error = identity)
+    ordinary[[d + 1L]] <- list(adf = adf, kpss = kpss)
+    if (d >= cfg$max_d || length(z) < 12L ||
+        !isTRUE(adf$p.value > cfg$alpha && kpss$p.value < cfg$alpha)) break
+    d <- d + 1L
+    z <- diff(z)
+  }
+  n <- length(z)
+  lag <- seq_len(min(cfg$acf_max_lag, n %/% 4L))
+  a <- as.numeric(acf(z, lag.max = max(lag), plot = FALSE)$acf)[-1L]
+  p <- as.numeric(pacf(z, lag.max = max(lag), plot = FALSE)$acf)
+  bartlett <- sqrt((1 + 2 * cumsum(c(0, head(a, -1L)^2))) / n)
+  adjusted <- p.adjust(2 * pnorm(-abs(c(a / bartlett, p * sqrt(n)))), cfg$p_adjust_method)
+  ac <- adjusted[seq_along(lag)]
+  pc <- adjusted[length(lag) + seq_along(lag)]
+  screened <- function(p, seasonal) {
+    keep <- lag[p < cfg$alpha & ((lag %% m == 0) == seasonal)]
+    if (seasonal) keep <- keep %/% m
+    max(c(0L, keep))
+  }
+  list(d = d, D = D, ordinary = ordinary, seasonal = seasonal, n = n,
+    lags = data.frame(lag, acf = a, pacf = p, acf_adjusted = ac, pacf_adjusted = pc),
+    suggested = c(p = screened(pc, FALSE), q = screened(ac, FALSE),
+      P = screened(pc, TRUE), Q = screened(ac, TRUE)))
+}
+
+feasible_caps <- function(n, cfg) {
+  limit <- max(0L, (n - cfg$max_d - cfg$max_D * cfg$seasonal_period) %/% 4L)
+  pmin(cfg$pilot_caps, c(limit, limit, limit %/% cfg$seasonal_period,
+    limit %/% cfg$seasonal_period))
+}
+
+pilot_identify <- function(e, diagnostic, cfg) {
+  cap <- feasible_caps(length(e), cfg)
+  screened <- pmin(cap, diagnostic$suggested)
+  # Permit an extra order around screened cutoffs and low-order mixed models.
+  local <- pmin(cap, pmax(1L, screened + 1L))
+  fit <- identify_arima(e, local, cfg, diagnostic$d, diagnostic$D, approximation = FALSE)
+  order <- forecast::arimaorder(fit)[c("p", "d", "q", "P", "D", "Q")]
+  if (anyNA(order)) {
+    order <- setNames(c(fit$arma[c(1, 6, 2, 3, 7, 4)]), c("p", "d", "q", "P", "D", "Q"))
+  }
+  coefficient <- coef(fit)
+  se <- sqrt(diag(fit$var.coef))
+  z <- coefficient[names(se)] / se
+  degrees <- sum(order[c("p", "q", "P", "Q")])
+  lag <- min(length(e) %/% 5L, max(2L * cfg$seasonal_period, degrees + 3L))
+  null <- tryCatch(forecast::Arima(e, order = c(0, order["d"], 0),
+    seasonal = list(order = c(0, order["D"], 0), period = cfg$seasonal_period),
+    include.mean = "intercept" %in% names(coefficient),
+    include.drift = "drift" %in% names(coefficient), method = "ML"), error = function(e) NULL)
+  lr <- if (!is.null(null) && degrees > 0L)
+    pchisq(max(0, 2 * (fit$loglik - null$loglik)), degrees, lower.tail = FALSE) else NA_real_
+  list(order = order, caps = cap, screened_caps = local, aicc = fit$aicc, bic = fit$bic,
+    stable_invertible = valid_arima(fit), coefficient_p = 2 * pnorm(-abs(z)), lr_p = lr,
+    ljung_box = if (lag > degrees) Box.test(residuals(fit), lag, type = "Ljung-Box",
+      fitdf = degrees) else NULL)
+}
+
+aggregate_orders <- function(orders, design, cfg) {
+  terms <- c("p", "q", "P", "Q")
+  x <- as.matrix(orders[, terms])
+  summarize <- function(x, method) switch(method, mean = colMeans(x),
+    median = apply(x, 2, median), maximum = apply(x, 2, max),
+    quantile = apply(x, 2, quantile, probs = cfg$lag_quantile))
+  summary <- sapply(c("mean", "median", "quantile", "maximum"), function(m) summarize(x, m))
+  # Store-cluster bootstrap keeps all sampled families of a store together.
+  # Deduplication precedes this step. Inference assumes exchangeable store clusters.
+  clusters <- split(seq_len(nrow(x)), orders$store)
+  bootstrap <- NULL
+  if (length(clusters) >= 10L && cfg$bootstrap_B >= 100L) {
+    set.seed(cfg$seed)
+    draws <- replicate(cfg$bootstrap_B, {
+      i <- unlist(clusters[sample.int(length(clusters), replace = TRUE)])
+      summarize(x[i, , drop = FALSE], "quantile")
+    })
+    bootstrap <- t(apply(draws, 1, quantile,
+      probs = c((1 - cfg$confidence_level) / 2, (1 + cfg$confidence_level) / 2, cfg$confidence_level)))
+    colnames(bootstrap) <- c("lower_two_sided", "upper_two_sided", "upper_one_sided")
+  }
+  limits <- if (cfg$aggregation == "bootstrap") {
+    if (is.null(bootstrap)) stop("A0 bootstrap requires at least 10 stores and 100 draws.")
+    bootstrap[, "upper_one_sided"]
+  } else summary[, cfg$aggregation]
+  limits <- ceiling(limits)
+  repetition <- lapply(split(design$draws$key, design$draws$repetition), function(keys) {
+    rows <- orders$key %in% keys
+    if (any(rows)) summarize(x[rows, , drop = FALSE], "quantile") else rep(NA_real_, length(terms))
+  })
+  within <- sweep(x, 2, limits, "<=")
+  list(limits = limits, summaries = summary, uncertainty = bootstrap,
+    coverage = c(colMeans(within), joint = mean(rowSums(within) == ncol(x))),
+    repetition = do.call(rbind, repetition))
+}
+
+pilot_job <- function(j) {
+  if (inherits(j$diagnostic, "error")) return(j$diagnostic)
+  tryCatch(pilot_identify(j$e, j$diagnostic, j$cfg), error = identity)
+}
+
+infer_orders <- function(approach, design, spec, cfg, cl = NULL) {
+  keys <- unique(design$draws$key)
+  key <- list(approach, design, spec, cfg)
+  diagnostics <- cached("pilot-diagnostics", key, function() {
+    regression <- stage1(spec_cols(spec), approach, design$origin, design$start, cfg)
+    rows <- split(which(regression$train_mask), panel$key[regression$train_mask])
+    series <- setNames(lapply(keys, function(k)
+      complete_residuals(regression$e[rows[[k]]], panel$date[rows[[k]]], cfg)), keys)
+    tests <- lapply(series, function(e) tryCatch(lag_screen(e, cfg), error = identity))
+    list(series = series, tests = tests)
+  })
+  identification <- cached("pilot-orders", key, function() {
+    jobs <- lapply(keys, function(k) list(e = diagnostics$value$series[[k]],
+      diagnostic = diagnostics$value$tests[[k]], cfg = cfg))
+    results <- dispatch(jobs, pilot_job, cl)
+    setNames(results, keys)
+  })
+  fits <- identification$value
+  failed <- vapply(fits, inherits, logical(1), "error")
+  if (all(failed)) stop("A0 failed for ", approach, ": ", conditionMessage(fits[[1]]))
+  orders <- as.data.frame(do.call(rbind, lapply(fits[!failed], `[[`, "order")))
+  orders$key <- names(fits)[!failed]
+  orders$store <- design$eligibility$store[match(orders$key, design$eligibility$key)]
+  caps <- do.call(rbind, lapply(fits[!failed], `[[`, "caps"))
+  terms <- names(cfg$pilot_caps)
+  cap_hits <- colMeans(as.matrix(orders[, terms]) == caps)
+  if (any(cap_hits[cfg$pilot_caps > 0] >= 0.25))
+    warning("A0 frequently reached at least one feasible pilot cap for ", approach)
+  bootstrap <- cached("pilot-bootstrap", key, function() aggregate_orders(orders, design, cfg))
+  c(bootstrap$value, list(sampled_orders = orders, diagnostics = diagnostics$value$tests,
+    fits = fits[!failed], failures = lapply(fits[failed], conditionMessage),
+    excluded = subset(design$eligibility, !eligible), cap_hits = cap_hits, settings = cfg,
+    timing = list(diagnostics = diagnostics[-1L], identification = identification[-1L],
+      aggregation = bootstrap[-1L])))
+}
+```
+
+# 6. Regression, SARIMA and optional VAR
+
+Within each series, demeaning removes the intercept before fitting the slopes.
+The fitted intercept is the series mean of log sales minus the fitted slopes
+times the series mean of its covariates.
+
+```{r stage1}
+fit_b <- function(X, z) { b <- lm.fit(X, z)$coefficients; b[is.na(b)] <- 0; b }
+
+stage1 <- function(cols, pool, origin, start, cfg) {
+  pos <- panel$date <= origin & !is.na(panel$sales) & panel$sales > 0
+  first_sale <- tapply(as.numeric(panel$date[pos]), panel$key[pos], min)
+  fs <- first_sale[panel$key]                                  # NA if no sale by the cut-off
+  train_mask <- panel$date >= start & panel$date <= origin & !is.na(panel$sales) & !is.na(fs) & as.numeric(panel$date) >= fs
+  test_mask  <- panel$date > origin & panel$date <= origin + cfg$h
+  prep <- function(f) {
+    rows <- family_rows[[f]]
+    i <- rows[train_mask[rows]]; j <- rows[test_mask[rows]]
+    if (!length(i)) return(NULL)
+    Xi <- build_X(i, cols); g <- panel$key[i]
+    n  <- rowsum(rep(1, length(i)), g)[, 1]
+    mx <- rowsum(Xi, g) / n; mz <- rowsum(panel$z[i], g)[, 1] / n
+    ig <- match(g, names(n))
+    list(i = i, j = j, g = g, gj = panel$key[j], mx = mx, mz = mz,
+         Xd = Xi - mx[ig, , drop = FALSE], zd = panel$z[i] - mz[ig], Xj = build_X(j, cols))
+  }
+  if (pool == "global") {                                      # one regression over all families
+    XtX <- 0; Xtz <- 0
+    for (f in names(family_rows)) {
+      blk <- prep(f); if (is.null(blk)) next
+      XtX <- XtX + crossprod(blk$Xd); Xtz <- Xtz + crossprod(blk$Xd, blk$zd)
+    }
+    if (length(XtX) == 1L) return(list(e = rep(NA_real_, nrow(panel)), r = rep(NA_real_, nrow(panel)), train_mask = train_mask, test_mask = test_mask))
+    b_all <- as.vector(qr.coef(qr(XtX), Xtz)); b_all[is.na(b_all)] <- 0
+  }
+  e <- r <- rep(NA_real_, nrow(panel))
+  for (f in names(family_rows)) {
+    blk <- prep(f); if (is.null(blk)) next
+    if (pool == "family") b_fam <- fit_b(blk$Xd, blk$zd)
+    si <- split(seq_along(blk$g), blk$g); sj <- split(seq_along(blk$gj), blk$gj)
+    for (k in names(si)) {
+      ii <- si[[k]]
+      b <- switch(pool, series = fit_b(blk$Xd[ii, , drop = FALSE], blk$zd[ii]), family = b_fam, global = b_all)
+      e[blk$i[ii]] <- blk$zd[ii] - as.vector(blk$Xd[ii, , drop = FALSE] %*% b)
+      jj <- sj[[k]]
+      if (length(jj)) r[blk$j[jj]] <- blk$mz[[k]] +
+        as.vector(sweep(blk$Xj[jj, , drop = FALSE], 2, blk$mx[k, ]) %*% b)
+    }
+  }
+  list(e = e, r = r, train_mask = train_mask, test_mask = test_mask)
+}
+```
+
+```{r stage2}
+complete_residuals <- function(e, d, cfg) {
+  full <- seq(min(d), max(d), by = "day")                      # every calendar day, including absent ones
+  forecast::na.interp(ts(e[match(full, d)], frequency = cfg$seasonal_period))
+}
+
+weekday_naive <- function(y, d, d_new) {
+  out <- rep(tail(y, 1), length(d_new))
+  for (j in seq_along(d_new)) {
+    v <- y[as.integer(d) %% 7L == as.integer(d_new[j]) %% 7L]
+    if (length(v)) out[j] <- tail(v, 1)
+  }
+  out
+}
+
+identify_arima <- function(e, limits, cfg, d = NA, D = NA,
+                           approximation = cfg$search_approximation) {
+  bounds <- pmin(limits, feasible_caps(length(e), cfg))
+  fit <- forecast::auto.arima(e, d = d, D = D,
+    max.p = bounds[["p"]], max.q = bounds[["q"]],
+    max.P = bounds[["P"]], max.Q = bounds[["Q"]],
+    start.p = min(2L, bounds[["p"]]), start.q = min(2L, bounds[["q"]]),
+    start.P = min(1L, bounds[["P"]]), start.Q = min(1L, bounds[["Q"]]),
+    max.d = min(cfg$max_d, length(e) %/% 4L),
+    max.D = min(cfg$max_D, length(e) %/% (4L * cfg$seasonal_period)),
+    max.order = sum(bounds), ic = cfg$ic, allowdrift = cfg$allowdrift,
+    stepwise = TRUE, nmodels = cfg$search_models, approximation = approximation)
+  if (!valid_arima(fit)) stop("Invalid SARIMA roots or convergence")
+  fit
+}
+
+arima_polynomial <- function(fit, name, count, spacing, sign) {
+  if (!count) return(1)
+  p <- numeric(count * spacing + 1L)
+  p[1] <- 1
+  p[1L + seq_len(count) * spacing] <- sign * coef(fit)[paste0(name, seq_len(count))]
+  p
+}
+valid_arima <- function(fit) {
+  a <- fit$arma
+  stable <- function(p) all(Mod(polyroot(p)) > 1)
+  isTRUE(fit$code == 0L) && all(is.finite(coef(fit))) &&
+    stable(arima_polynomial(fit, "ar", a[1], 1L, -1)) &&
+    stable(arima_polynomial(fit, "ma", a[2], 1L, 1)) &&
+    stable(arima_polynomial(fit, "sar", a[3], a[5], -1)) &&
+    stable(arima_polynomial(fit, "sma", a[4], a[5], 1))
+}
+
+stage2_job <- function(j) {
+  cfg <- j$cfg
+  out <- list(log = NULL, pred = numeric(length(j$d_te)), status = "inactive",
+    order = j$fixed, innovation = NULL, response = NULL, timing = c(identify = 0, estimate = 0, forecast = 0))
+  y <- j$y
+  if (!length(y) || all(y == 0)) return(out)
+  inactive <- length(y) >= cfg$inactive_history && mean(y == 0) >= cfg$inactive_fraction &&
+    all(tail(y, cfg$inactive_tail) == 0) && all(j$promo_te == 0)
+  if (inactive) return(out)
+  fallback <- function(status, reason = NULL) {
+    out$status <- status
+    out$error <- reason
+    out$pred <- weekday_naive(y, j$d_tr, j$d_te)
+    out
+  }
+  if (length(y) < cfg$min_history) return(fallback("short"))
+  tryCatch({
+    e <- complete_residuals(j$e, j$d_tr, cfg)
+    t0 <- elapsed()
+    if (is.null(j$fixed)) {
+      fit <- identify_arima(e, j$limits, cfg)
+      out$timing["identify"] <- elapsed() - t0
+      out$order <- list(ordinary = fit$arma[c(1, 6, 2)], seasonal = fit$arma[c(3, 7, 4)],
+        mean = "intercept" %in% names(coef(fit)), drift = "drift" %in% names(coef(fit)),
+        origin = j$origin)
+    } else {
+      fit <- forecast::Arima(e, order = j$fixed$ordinary,
+        seasonal = list(order = j$fixed$seasonal, period = cfg$seasonal_period),
+        include.mean = j$fixed$mean, include.drift = j$fixed$drift, method = "ML")
+      out$timing["estimate"] <- elapsed() - t0
+      if (!valid_arima(fit)) stop("Invalid fixed-order SARIMA roots or convergence")
+    }
+    t0 <- elapsed()
+    offset <- as.integer(j$d_te - max(j$d_tr))
+    ef <- as.numeric(forecast::forecast(fit, h = max(offset))$mean)
+    out$log <- j$r + ef[offset]
+    out$pred <- pmax(0, expm1(out$log))
+    if (!all(is.finite(out$pred))) stop("Nonfinite SARIMA forecasts")
+    out$status <- "ok"
+    if (j$with_var && max(j$d_tr) == j$origin) {
+      a <- fit$arma
+      initialization <- max(1L, a[1] + a[2] + a[5] * (a[3] + a[4] + a[7]) + a[6])
+      innovations <- as.numeric(residuals(fit))
+      innovations[seq_len(min(initialization, length(innovations)))] <- NA_real_
+      out$innovation <- setNames(innovations,
+        as.character(seq(min(j$d_tr), max(j$d_tr), by = "day")))
+      out$response <- impulse_response(fit, cfg$h)
+    }
+    out$timing["forecast"] <- elapsed() - t0
+    out
+  }, error = function(err) fallback(if (is.null(j$fixed)) "failed" else "fixed_failed",
+    conditionMessage(err)))
+}
+
+impulse_response <- function(fit, h) {
+  multiply <- function(x, y) as.numeric(convolve(x, rev(y), type = "open"))
+  a <- fit$arma
+  ar <- multiply(arima_polynomial(fit, "ar", a[1], 1L, -1),
+    arima_polynomial(fit, "sar", a[3], a[5], -1))
+  ma <- multiply(arima_polynomial(fit, "ma", a[2], 1L, 1),
+    arima_polynomial(fit, "sma", a[4], a[5], 1))
+  for (i in seq_len(a[6])) ar <- multiply(ar, c(1, -1))
+  for (i in seq_len(a[7])) ar <- multiply(ar, c(1, rep(0, a[5] - 1L), -1))
+  psi <- c(1, numeric(h - 1L))
+  for (i in seq_len(h)[-1L]) {
+    lags <- seq_len(min(i - 1L, length(ar) - 1L))
+    psi[i] <- (if (i <= length(ma)) ma[i] else 0) - sum(ar[lags + 1L] * psi[i - lags])
+  }
+  psi
+}
+
+dispatch <- function(jobs, fun, cl) {
+  if (is.null(cl)) lapply(jobs, fun) else parallel::parLapplyLB(cl, jobs, fun)
+}
+```
+
+The VAR screen tests cross-series predictive effects using nested regressions
+conditional on both series' own histories, with multiplicity correction.
+Candidate lag lengths include ordinary lags and seasonal orders converted to
+calendar days. Ridge penalties are selected by a chronological training-only
+holdout. The SARIMA correction at horizon $k$ is
+$\sum_{j=1}^{k}\psi_{k-j}\widehat a_{T+j}$, where $\psi$ is the impulse
+response of the fitted SARIMA including integration.
+
+```{r innovation-var}
+fit_innovation_var <- function(Y, limits, cfg) {
+  n <- nrow(Y)
+  k <- ncol(Y)
+  if (n < cfg$var_min_history || k < 2L) return(list(status = "insufficient"))
+  scales <- apply(Y, 2, sd)
+  if (any(!is.finite(scales) | scales <= sqrt(.Machine$double.eps)))
+    return(list(status = "degenerate"))
+  max_lag <- min(cfg$var_max_lag, (n * 0.8) %/% (4L * k))
+  if (max_lag < 1L) return(list(status = "insufficient"))
+  seasonal <- seq_len(max(limits[c("P", "Q")])) * cfg$seasonal_period
+  ordinary <- seq_len(max(1L, limits[c("p", "q")]))
+  lags <- sort(unique(c(ordinary, seasonal)))
+  lags <- lags[lags <= max_lag]
+  design <- function(Z, lag) embed(Z, lag + 1L)
+  p_values <- lapply(lags, function(lag) {
+    E <- design(Y, lag)
+    p <- matrix(NA_real_, k, k, dimnames = list(colnames(Y), colnames(Y)))
+    for (target in seq_len(k)) {
+      y <- E[, target]
+      own <- target + seq_len(lag) * k
+      small <- lm.fit(cbind(1, E[, own, drop = FALSE]), y)
+      for (source in setdiff(seq_len(k), target)) {
+        other <- source + seq_len(lag) * k
+        big <- lm.fit(cbind(1, E[, c(own, other), drop = FALSE]), y)
+        df <- big$rank - small$rank
+        rss <- sum(big$residuals^2)
+        if (df > 0L && rss > 0) {
+          denominator <- length(y) - big$rank
+          f <- max(0, sum(small$residuals^2) - rss) / df / (rss / denominator)
+          p[target, source] <- pf(f, df, denominator, lower.tail = FALSE)
+        }
+      }
+    }
+    p
+  })
+  adjusted <- matrix(p.adjust(unlist(p_values), cfg$p_adjust_method), ncol = length(lags))
+  keep <- lags[colSums(adjusted < cfg$alpha, na.rm = TRUE) > 0]
+  diagnostics <- list(lags = lags, p = p_values, adjusted = adjusted)
+  if (!length(keep)) return(list(status = "no_lagged_signal", diagnostics = diagnostics))
+  split_at <- floor(0.8 * n)
+  ridge <- function(X, Y, penalty) {
+    solve(crossprod(X) + diag(penalty * nrow(X), ncol(X)), crossprod(X, Y))
+  }
+  candidates <- expand.grid(lag = keep, penalty = cfg$var_penalties)
+  candidates$error <- vapply(seq_len(nrow(candidates)), function(i) {
+    lag <- candidates$lag[i]
+    train_sd <- apply(Y[seq_len(split_at), , drop = FALSE], 2, sd)
+    if (any(train_sd <= sqrt(.Machine$double.eps))) return(Inf)
+    E <- design(sweep(Y, 2, train_sd, "/"), lag)
+    X <- E[, -(seq_len(k)), drop = FALSE]
+    Z <- E[, seq_len(k), drop = FALSE]
+    train <- seq_len(split_at - lag)
+    score <- -train
+    b <- ridge(X[train, , drop = FALSE], Z[train, , drop = FALSE], candidates$penalty[i])
+    mean((Z[score, ] - X[score, , drop = FALSE] %*% b)^2) - mean(Z[score, ]^2)
+  }, numeric(1))
+  lagged <- sweep(Y, 2, scales, "/")
+  for (i in order(candidates$error, candidates$lag, -candidates$penalty)) {
+    if (candidates$error[i] >= 0) break
+    lag <- candidates$lag[i]
+    E <- design(lagged, lag)
+    b <- ridge(E[, -seq_len(k), drop = FALSE], E[, seq_len(k), drop = FALSE], candidates$penalty[i])
+    companion <- rbind(t(b), cbind(diag(k * (lag - 1L)), matrix(0, k * (lag - 1L), k)))
+    radius <- max(Mod(eigen(companion, only.values = TRUE)$values))
+    if (!is.finite(radius) || radius >= 1) next
+    state <- as.vector(t(lagged[n - seq_len(lag) + 1L, , drop = FALSE]))
+    prediction <- matrix(0, cfg$h, k, dimnames = list(NULL, colnames(Y)))
+    for (step in seq_len(cfg$h)) {
+      next_value <- as.vector(state %*% b)
+      prediction[step, ] <- next_value * scales
+      state <- head(c(next_value, state), k * lag)
+    }
+    return(list(status = "ok", forecast = prediction, coefficients = b,
+      scale = scales, lag = lag, penalty = candidates$penalty[i], radius = radius,
+      diagnostics = diagnostics, candidates = candidates))
+  }
+  list(status = "no_stable_gain", diagnostics = diagnostics, candidates = candidates)
+}
+
+var_adjust <- function(results, jobs, limits, cfg) {
+  eligible <- which(vapply(results, function(x) identical(x$status, "ok") &&
+    sum(is.finite(x$innovation)) >= cfg$var_min_history &&
+    isTRUE(sd(x$innovation, na.rm = TRUE) > sqrt(.Machine$double.eps)), logical(1)))
+  group <- vapply(jobs[eligible], `[[`, character(1), cfg$var_group)
+  groups <- split(eligible, group)
+  corrections <- lapply(results, `[[`, "pred")
+  diagnostics <- list()
+  for (name in names(groups)) {
+    members <- groups[[name]]
+    members <- members[order(vapply(results[members], function(x) sum(is.finite(x$innovation)),
+      integer(1)), decreasing = TRUE)]
+    members <- head(members, cfg$var_max_series)
+    dates <- Reduce(intersect, lapply(results[members], function(x)
+      names(x$innovation)[is.finite(x$innovation)]))
+    if (length(dates)) {
+      full <- as.character(seq(as.Date(tail(dates, 1)), as.Date(head(dates, 1)), by = "-1 day"))
+      dates <- rev(head(full, match(TRUE, !full %in% dates, nomatch = length(full) + 1L) - 1L))
+    }
+    Y <- do.call(cbind, lapply(results[members], function(x) unname(x$innovation[dates])))
+    colnames(Y) <- names(results)[members]
+    fit <- tryCatch(fit_innovation_var(Y, limits, cfg),
+      error = function(e) list(status = "failed", error = conditionMessage(e)))
+    diagnostics[[name]] <- fit
+    if (fit$status != "ok") next
+    for (i in seq_along(members)) {
+      j <- members[i]
+      psi <- results[[j]]$response
+      a <- fit$forecast[, i]
+      delta <- vapply(seq_len(cfg$h), function(k) sum(psi[seq_len(k)] * rev(a[seq_len(k)])),
+        numeric(1))
+      pred <- pmax(0, expm1(results[[j]]$log + delta[as.integer(jobs[[j]]$d_te - jobs[[j]]$origin)]))
+      if (all(is.finite(pred))) corrections[[j]] <- pred
+    }
+  }
+  list(pred = unlist(corrections, use.names = FALSE), groups = diagnostics)
+}
+```
+
+# 7. Validation
+
+Expanding folds reidentify orders. Rolling folds retain the first successfully
+identified orders and mean/drift specification for each series, then estimate
+new coefficients in each shifted window. Failed fixed-order fits use the
+weekday fallback and retain the original specification for the next fold.
+
+```{r validation-functions}
+run_one <- function(spec, pool, origin, start, limits, cfg, cl = NULL,
+                    fixed = list(), with_var = FALSE, context = "cv", final = FALSE) {
+  key <- list(spec, pool, origin, start, limits, cfg, fixed, with_var, context)
+  result <- cached(if (final) "final-forecasts" else "validation-predictions", key, function() {
+    message(if (final) "Final fit " else "Validation fit ", pool, " ", origin,
+      " (history starts ", start, ").")
+    t0 <- elapsed()
+    s1 <- stage1(spec_cols(spec), pool, origin, start, cfg)
+    regression_time <- elapsed() - t0
+    tr <- split(which(s1$train_mask), panel$key[s1$train_mask])
+    te <- split(which(s1$test_mask), panel$key[s1$test_mask])
+    jobs <- lapply(names(te), function(k) {
+      i <- tr[[k]]
+      i <- i[order(panel$date[i])]
+      j <- te[[k]]
+      list(y = panel$sales[i], d_tr = panel$date[i], e = s1$e[i], d_te = panel$date[j],
+        promo_te = panel$onpromotion[j], r = s1$r[j], origin = origin, rows = j,
+        store = as.character(panel$store_nbr[j[1L]]), family = panel$family[j[1L]],
+        cfg = cfg, limits = limits, fixed = fixed[[k]], with_var = with_var)
+    })
+    t0 <- elapsed()
+    fits <- setNames(dispatch(jobs, stage2_job, cl), names(te))
+    stage2_time <- elapsed() - t0
+    orders <- lapply(fits, `[[`, "order")
+    orders <- orders[!vapply(orders, is.null, logical(1))]
+    order_cache <- cached("series-orders", key, function() orders)
+    var <- if (with_var) cached("var", key, function() var_adjust(fits, jobs, limits, cfg))
+    rows <- unlist(te, use.names = FALSE)
+    out <- data.frame(id = panel$id[rows], key = panel$key[rows], family = panel$family[rows],
+      date = panel$date[rows], origin = origin, horizon = as.integer(panel$date[rows] - origin),
+      actual = panel$sales[rows], pred = unlist(lapply(fits, `[[`, "pred"), use.names = FALSE))
+    if (with_var) out$pred_var <- var$value$pred
+    statuses <- vapply(fits, `[[`, character(1), "status")
+    failures <- fits[statuses %in% c("failed", "fixed_failed")]
+    list(predictions = out, orders = order_cache$value, status = statuses,
+      failures = lapply(failures, `[[`, "error"), var = var,
+      timing = list(regression_wall = regression_time, stage2_wall = stage2_time,
+        stage2_worker_seconds = colSums(do.call(rbind, lapply(fits, `[[`, "timing")))))
+  })
+  c(result$value, list(cache = result[-1L], start = start, origin = origin))
+}
+
+rmsle <- function(d) sqrt(mean((log1p(d$pred) - log1p(d$actual))^2))
+
+score <- function(d) {
+  stopifnot(nrow(d) > 0L, all(is.finite(d$actual)), all(is.finite(d$pred)),
+    all(d$actual >= 0), all(d$pred >= 0), !anyDuplicated(d$id))
+  sq <- (log1p(d$pred) - log1p(d$actual))^2
+  fold <- sqrt(tapply(sq, d$origin, mean))
+  list(pooled = rmsle(d), fold = fold, family = sqrt(tapply(sq, d$family, mean)),
+    horizon = sqrt(tapply(sq, d$horizon, mean)), mean_fold = mean(fold),
+    sd_fold = sd(fold), worst_fold = max(fold))
+}
+
+fit_model <- function(approach = c("global", "family", "series"), try.var = FALSE,
+                      validation = c("cv", "rolling"), nfold = 2L, nrolling = 8L,
+                      spec = list(K = 1L, oil = TRUE, payday = TRUE, blocks = cfg$blocks_all),
+                      settings = cfg, sample = NULL, lag_inference = NULL,
+                      history = Inf, cl = NULL, use_var = FALSE) {
+  t0 <- elapsed()
+  approach <- match.arg(approach)
+  validation <- match.arg(validation)
+  validate_settings(settings)
+  whole(nfold)
+  whole(nrolling)
+  stopifnot(length(nfold) == 1L, length(nrolling) == 1L, is.logical(try.var),
+    length(try.var) == 1L, !is.na(try.var), !use_var || try.var)
+  if (is.null(sample)) sample <- sample_definition(validation, nfold, nrolling, settings)$value
+  if (is.null(lag_inference)) {
+    design <- pilot_design(sample, settings)$value
+    lag_inference <- infer_orders(approach, design, spec, settings, cl)
+  }
+  fixed <- list()
+  folds <- lapply(seq_along(sample$origins), function(i) {
+    origin <- sample$origins[i]
+    start <- if (validation == "rolling") {
+      max(sample$start, origin - min(settings$rolling_window, history) + 1L)
+    } else if (is.finite(history)) {
+      max(sample$start, min(sample$origins) - history + 1L)
+    } else sample$start
+    out <- run_one(spec, approach, origin, start, lag_inference$limits, settings,
+      cl = cl, fixed = fixed, with_var = try.var, context = validation)
+    if (validation == "rolling") fixed <<- modifyList(fixed, out$orders)
+    out
+  })
+  predictions <- do.call(rbind, lapply(folds, `[[`, "predictions"))
+  expected <- train$id[train$date > min(sample$origins) & train$date <= sample$end]
+  stopifnot(identical(sort(predictions$id), sort(expected)))
+  baseline <- score(predictions)
+  var_score <- if (try.var) {
+    alternative <- predictions
+    alternative$pred <- alternative$pred_var
+    score(alternative)
+  }
+  statuses <- unlist(lapply(folds, `[[`, "status"), use.names = FALSE)
+  windows <- do.call(rbind, lapply(folds, function(f) data.frame(start = f$start,
+    origin = f$origin, days = as.integer(f$origin - f$start + 1L))))
+  list(approach = approach, spec = spec, use_var = use_var, validation = validation,
+    limits = lag_inference$limits, history = history, fixed = fixed, windows = windows,
+    predictions = predictions, scores = if (use_var) var_score else baseline,
+    baseline = baseline, var_score = var_score, folds = folds,
+    failures = sum(statuses %in% c("failed", "fixed_failed")),
+    var_failures = sum(vapply(folds, function(f) {
+      groups <- f$var$value$groups
+      sum(vapply(groups, function(g) identical(g$status, "failed"), logical(1)))
+    }, integer(1))),
+    fallback_counts = table(statuses), fallback_frequency = mean(statuses != "ok"),
+    runtime = elapsed() - t0)
+}
+
+choose <- function(scores, simplicity, tolerance) {
+  tied <- which(scores <= min(scores) + tolerance)
+  tied[order(simplicity[tied], tied)[1L]]
+}
+candidate_row <- function(m) {
+  stats <- m$scores
+  data.frame(model = if (m$use_var) "SARIMA–VAR" else "SARIMA", approach = m$approach,
+    validation = m$validation, folds = length(stats$fold), pooled = stats$pooled,
+    mean_fold = stats$mean_fold, sd_fold = stats$sd_fold,
+    worst_fold = stats$worst_fold, failures = m$failures + if (m$use_var) m$var_failures else 0L,
+    fallback_frequency = m$fallback_frequency, elapsed = m$runtime,
+    t(stats$fold), check.names = FALSE)
+}
+
+run_selection <- function(cfg, approaches, validation, nfold, nrolling, try.var, cl = NULL) {
+  started <- elapsed()
+  sm <- sample_definition(validation, nfold, nrolling, cfg)
+  sample <- sm$value
+  design <- pilot_design(sample, cfg)
+  pilot_spec <- list(K = max(cfg$grid$K), oil = any(cfg$grid$oil),
+    payday = any(cfg$grid$payday), blocks = cfg$blocks_all)
+  inference <- setNames(lapply(approaches, infer_orders, design = design$value,
+    spec = pilot_spec, cfg = cfg, cl = cl), approaches)
+  common <- Reduce(pmax, lapply(inference, `[[`, "limits"))
+  message("A0 complete. Combined bounds: ", paste(names(common), common, sep = "=", collapse = ", "))
+  model <- function(p, spec, history = Inf, var = FALSE, evaluate_var = var) {
+    bounds <- inference[[p]]
+    if (cfg$common_bounds) bounds$limits <- common
+    fit_model(p, try.var = evaluate_var, validation = validation, nfold = nfold,
+      nrolling = nrolling, spec = spec, settings = cfg, sample = sample,
+      lag_inference = bounds, history = history, cl = cl, use_var = var)
+  }
+  scores <- function(ms) vapply(ms, function(m) m$scores$pooled, numeric(1))
+  complexity <- function(m) length(spec_cols(m$spec))
+  fits <- a1 <- a2 <- a3 <- timings <- setNames(vector("list", length(approaches)), approaches)
+  proportion <- function(candidate, current) mean(candidate$scores$fold < current$scores$fold)
+  required <- if (length(sample$origins) <= 2L) 1 else cfg$improving_fraction
+  for (p in approaches) {
+    t0 <- elapsed()
+    a1[[p]] <- lapply(seq_len(nrow(cfg$grid)), function(i) {
+      message("A1 ", p, " candidate ", i, "/", nrow(cfg$grid), ".")
+      spec <- c(as.list(cfg$grid[i, ]), list(blocks = cfg$blocks_all))
+      model(p, spec)
+    })
+    current <- a1[[p]][[choose(scores(a1[[p]]),
+      vapply(a1[[p]], complexity, integer(1)), cfg$tie_tolerance)]]
+    timings[[p]]["A1"] <- elapsed() - t0
+    message("A1 complete for ", p, ".")
+
+    t0 <- elapsed()
+    steps <- list()
+    while (length(current$spec$blocks)) {
+      candidates <- setNames(lapply(current$spec$blocks, function(block) {
+        spec <- current$spec
+        spec$blocks <- setdiff(spec$blocks, block)
+        model(p, spec)
+      }), current$spec$blocks)
+      improvement <- 1 - scores(candidates) / current$scores$pooled
+      fraction <- vapply(candidates, proportion, numeric(1), current = current)
+      qualifies <- which(is.finite(improvement) & improvement > cfg$drop_rule & fraction >= required)
+      k <- if (length(qualifies)) qualifies[choose(scores(candidates)[qualifies],
+        vapply(candidates[qualifies], complexity, integer(1)), cfg$tie_tolerance)]
+      steps[[length(steps) + 1L]] <- list(candidates = candidates,
+        decision = data.frame(removed = names(candidates), improvement = improvement,
+          improving_folds = fraction, adopted = seq_along(candidates) %in% k))
+      if (!length(k)) break
+      current <- candidates[[k]]
+    }
+    a2[[p]] <- steps
+    timings[[p]]["A2"] <- elapsed() - t0
+    message("A2 complete for ", p, ".")
+
+    t0 <- elapsed()
+    initial_days <- current$windows$days[1L]
+    a3[[p]] <- list(baseline = current)
+    if (cfg$short_history < initial_days || (validation == "rolling" &&
+        cfg$short_history < max(current$windows$days))) {
+      shorter <- model(p, current$spec, cfg$short_history)
+      improvement <- 1 - shorter$scores$pooled / current$scores$pooled
+      adopted <- is.finite(improvement) && improvement > cfg$start_rule &&
+        proportion(shorter, current) >= required
+      a3[[p]] <- c(a3[[p]], list(shorter = shorter, improvement = improvement, adopted = adopted))
+      if (adopted) current <- shorter
+    }
+    timings[[p]]["A3"] <- elapsed() - t0
+    message("A3 complete for ", p, ".")
+    baseline_name <- paste(p, "sarima", sep = "_")
+    fits[[baseline_name]] <- current
+    if (try.var) {
+      alternative <- model(p, current$spec, current$history, var = TRUE)
+      stopifnot(identical(alternative$predictions$id, current$predictions$id),
+        isTRUE(all.equal(alternative$predictions$pred, current$predictions$pred)))
+      fits[[paste(p, "var", sep = "_")]] <- alternative
+    }
+  }
+  fits <- Filter(Negate(is.null), fits)
+  simplicity <- vapply(fits, function(m) {
+    match(m$approach, c("global", "family", "series")) + if (m$use_var) 3 else 0
+  }, numeric(1))
+  family_choice <- NULL
+  hybrid <- NULL
+  if (length(approaches) > 1L) {
+    by_family <- sapply(fits, function(m) m$scores$family)
+    family_choice <- setNames(colnames(by_family)[apply(by_family, 1, choose,
+      simplicity = simplicity, tolerance = cfg$tie_tolerance)], rownames(by_family))
+    hybrid <- fits[[1L]]$predictions
+    for (name in unique(family_choice)) {
+      m <- fits[[name]]
+      use <- family_choice[hybrid$family] == name
+      idx <- match(hybrid$id[use], m$predictions$id)
+      hybrid$pred[use] <- m$predictions[[if (m$use_var) "pred_var" else "pred"]][idx]
+    }
+  }
+  selection_scores <- scores(fits)
+  if (!is.null(hybrid)) selection_scores <- c(selection_scores, adaptive = rmsle(hybrid))
+  winner <- names(selection_scores)[choose(selection_scores,
+    c(simplicity, if (!is.null(hybrid)) max(simplicity) + 1L), cfg$tie_tolerance)]
+  list(sample = sample, sample_cache = sm[-1L], design = design$value,
+    design_cache = design[-1L], inference = inference, common_limits = common,
+    a1 = a1, a2 = a2, a3 = a3, fits = fits, family_choice = family_choice,
+    adaptive_score = if (!is.null(hybrid)) score(hybrid), winner = winner,
+    timing = timings, elapsed = elapsed() - started)
+}
+```
+
+# 8. A1. Fourier, oil and paydays
+
+Compare the candidate grid with all default covariate blocks enabled.
+
+# 9. A2. Backward covariate elimination
+
+A removal must improve pooled RMSLE by more than the configured threshold
+and improve both folds when there are two. For more folds, apply the
+configured minimum improving proportion.
+
+# 10. A3. Training-history selection
+
+The shorter expanding candidate starts a fixed number of days before the
+first origin. The shorter rolling candidate caps the moving window length.
+Both use the same validation observations.
+
+```{r workflow}
+run_workflow <- function(cfg, approaches, validation, nfold, nrolling, try.var, workers) {
+  started <- elapsed()
+  cl <- if (workers > 1L) parallel::makePSOCKcluster(workers)
+  if (!is.null(cl)) {
+    on.exit(parallel::stopCluster(cl))
+    parallel::clusterExport(cl, c("elapsed", "complete_residuals", "weekday_naive",
+      "identify_arima", "feasible_caps", "valid_arima", "arima_polynomial",
+      "pilot_identify", "pilot_job", "stage2_job", "impulse_response"), envir = environment(stage2_job))
+  }
+  sel <- run_selection(cfg, approaches, validation, nfold, nrolling, try.var, cl)
+  message("Validation complete. Selected ", sel$winner, ".")
+  origin <- max(train$date)
+  stopifnot(origin == as.Date("2017-08-15"), cfg$h == 16L,
+    identical(as.integer(sort(unique(test$date))),
+      as.integer(seq(origin + 1L, origin + cfg$h, by = "day"))))
+  components <- if (sel$winner == "adaptive") unique(sel$family_choice) else sel$winner
+  t0 <- elapsed()
+  forecasts <- setNames(lapply(components, function(name) {
+    m <- sel$fits[[name]]
+    start <- if (cfg$final_use_full_history) cfg$start_full else if (validation == "rolling") {
+      max(cfg$start_full, origin - min(cfg$rolling_window, m$history) + 1L)
+    } else m$windows$start[1L]
+    run_one(m$spec, m$approach, origin, start, m$limits, cfg, cl = cl, fixed = m$fixed,
+      with_var = m$use_var, context = validation, final = TRUE)
+  }), components)
+  final <- forecasts[[1L]]$predictions
+  for (name in components) {
+    m <- sel$fits[[name]]
+    d <- forecasts[[name]]$predictions
+    i <- if (sel$winner == "adaptive") which(sel$family_choice[final$family] == name) else seq_len(nrow(final))
+    final$pred[i] <- d[[if (m$use_var) "pred_var" else "pred"]][match(final$id[i], d$id)]
+  }
+  final <- final[match(test$id, final$id), ]
+  stopifnot(nrow(final) == 28512L, identical(final$id, test$id), !anyDuplicated(final$id),
+    all(is.finite(final$pred)), all(final$pred >= 0))
+  submission <- data.frame(id = final$id, sales = final$pred)
+  result <- list(selection = sel, final_runs = forecasts, settings = cfg,
+    submission = submission, final_elapsed = elapsed() - t0, elapsed = elapsed() - started)
+  result
+}
+publish_results <- function(result, output_dir = ".") {
+  file <- file.path(output_dir, "finaldat.csv")
+  if (file.exists(file)) stop("Existing submission preserved: ", file)
+  output <- tempfile("selection_v2_results_", tmpdir = output_dir, fileext = ".rds")
+  atomic_save(result, output, replace = FALSE)
+  tmp <- tempfile(tmpdir = output_dir)
+  on.exit(unlink(tmp))
+  write.csv(result$submission, tmp, row.names = FALSE)
+  if (!file.link(tmp, file)) stop("Could not publish submission. Results saved in ", output)
+  invisible(output)
+}
+
+if (identical(Sys.getenv("STORE_SALES_RUN", "1"), "1")) {
+  if (file.exists("finaldat.csv")) stop("Existing finaldat.csv preserved.")
+  result <- run_workflow(cfg, approaches, validation, nfold, nrolling, try.var, workers)
+  results_file <- publish_results(result)
+}
+```
+
+# 11. Model comparison and execution time
+
+```{r comparison, results='asis'}
+if (exists("result", inherits = FALSE)) {
+  sel <- result$selection
+  print(sel$sample)
+  for (p in names(sel$inference)) {
+    inference <- sel$inference[[p]]
+    cat("\n\nA0", p, "—", nrow(inference$sampled_orders), "identified,",
+      length(inference$failures), "failed,", nrow(inference$excluded), "ineligible.\n\n")
+    print(knitr::kable(inference$summaries))
+    print(inference$limits)
+    print(inference$coverage)
+    print(inference$cap_hits)
+    print(inference$uncertainty)
+    print(inference$repetition)
+    print(inference$timing)
+  }
+  if (cfg$common_bounds) print(sel$common_limits)
+  for (p in names(sel$a1)) {
+    print(knitr::kable(cbind(cfg$grid, do.call(rbind, lapply(sel$a1[[p]], candidate_row))),
+      digits = 4, caption = paste("A1", p)))
+    for (step in sel$a2[[p]]) {
+      print(knitr::kable(cbind(step$decision, do.call(rbind, lapply(step$candidates, candidate_row))),
+        digits = 4, caption = paste("A2", p)))
+    }
+    history <- Filter(is.list, sel$a3[[p]])
+    print(knitr::kable(do.call(rbind, lapply(history, candidate_row)),
+      digits = 4, caption = paste("A3", p)))
+    print(lapply(history, `[[`, "windows"))
+  }
+  print(knitr::kable(do.call(rbind, lapply(sel$fits, candidate_row)),
+    digits = 4, caption = "Sample model-selection RMSLE and elapsed seconds"))
+  if (!is.null(sel$adaptive_score)) print(sel$adaptive_score$pooled)
+  print(sel$timing)
+  print(c(selection_wall = sel$elapsed, final_wall = result$final_elapsed,
+    total_wall = result$elapsed))
+}
+```
+
+# 12. Selected model
+
+```{r selected-model}
+if (exists("result", inherits = FALSE)) {
+  print(sel$winner)
+  used <- if (sel$winner == "adaptive") unique(sel$family_choice) else sel$winner
+  print(lapply(sel$fits[used], function(m) list(spec = spec_label(m$spec),
+    limits = m$limits, windows = m$windows,
+    family = m$scores$family, horizon = m$scores$horizon)))
+  if (sel$winner == "adaptive") print(sel$family_choice)
+}
+```
+
+# 13. Final full-data estimation
+
+By default, final regression and SARIMA estimation use all eligible historical
+sales through August 15, 2017, including the validations. For rolling validation
+this extends the estimation window while retaining the selected individual
+orders. If a series first becomes eligible at the final origin, its orders are
+identified within A0 bounds.
+
+```{r final-report}
+if (exists("result", inherits = FALSE)) print(lapply(result$final_runs, function(f) {
+  list(start = f$start, origin = f$origin, statuses = table(f$status),
+    timing = f$timing, cache = f$cache)
+}))
+```
+
+# 14. Kaggle submission
+
+The final forecasts cover August 16–31, 2017. The submission follows the test
+file row order and uses $\max(0,\exp(\widehat z)-1)$ to return to the sales scale.
+
+```{r submission-report}
+if (exists("result", inherits = FALSE)) {
+  print(dim(result$submission))
+  print(results_file)
+}
+```
+
+# 15. Statistical limitations
+
+Repeated tuning on the same validation observations can make the selected
+RMSLE optimistic. The original Kaggle benchmark was 0.41059. A Kaggle score
+requires evaluation against the competition's held-out outcomes.
+
+The bootstrap treats stores as exchangeable clusters and resamples their
+identified order vectors. Shared shocks across stores can make its uncertainty
+estimates too small. Empirical coverage describes the pilot orders. It does
+not guarantee coverage for every store–family series. The ACF, PACF, and VAR
+tests serve as screening diagnostics. In the VAR stage, pairwise lagged
+association can reflect omitted drivers.
