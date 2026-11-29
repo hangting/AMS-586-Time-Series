@@ -19,6 +19,7 @@ Current Scores:
 - 0.42693 ("per-family" model from selection.rmd, takes the best scoring structure (global vs family vs series) on the internal testing data for each family as the submission)
 - 0.42357 (family model from selection.rmd)
 - 0.44094 (series model from selection.rmd)
+- 0.40954 ("best" model from selection.rmd under "model_demo")
 
 ---
 
