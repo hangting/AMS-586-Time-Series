@@ -1,6 +1,5 @@
 # Store Sales — Time Series Forecasting
 
-AMS 586 — Time Series Analysis
 
 [Kaggle competition and datasets](https://www.kaggle.com/competitions/store-sales-time-series-forecasting/data)
 
