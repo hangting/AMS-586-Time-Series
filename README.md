@@ -1,5 +1,6 @@
 # Store Sales — Time Series Forecasting
 
+AMS 586 Time Series · Stony Brook University · `Kaggle` branch
 
 [Kaggle competition and datasets](https://www.kaggle.com/competitions/store-sales-time-series-forecasting/data)
 
