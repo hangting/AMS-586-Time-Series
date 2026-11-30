@@ -1,461 +1,461 @@
 "model","lag","current","previous","correlation"
-"ARIMA",1,"aapl","aapl",-0.00441704700622689
-"ARIMA",2,"aapl","aapl",0.0596395808846463
-"ARIMA",3,"aapl","aapl",-0.0631513223488083
-"ARIMA",4,"aapl","aapl",-0.0606177031701964
-"ARIMA",5,"aapl","aapl",-0.0864421430868082
-"ARIMA",6,"aapl","aapl",-0.00297281327026371
-"ARIMA",7,"aapl","aapl",-0.0270323638305789
-"ARIMA",8,"aapl","aapl",-0.0187894528953577
-"ARIMA",9,"aapl","aapl",0.0286092683725235
-"ARIMA",10,"aapl","aapl",-0.00817264369336665
-"ARIMA",11,"aapl","aapl",-0.00916042426841933
-"ARIMA",12,"aapl","aapl",-0.0128041480618744
-"ARIMA",13,"aapl","aapl",0.0193984918422303
-"ARIMA",14,"aapl","aapl",-0.0444319756718758
-"ARIMA",15,"aapl","aapl",0.0668666300870026
-"ARIMA",16,"aapl","aapl",-0.0544136788901219
-"ARIMA",17,"aapl","aapl",0.0051339628848203
-"ARIMA",18,"aapl","aapl",-0.00105766431918243
-"ARIMA",19,"aapl","aapl",0.0185111785317964
-"ARIMA",20,"aapl","aapl",0.0314361740483943
-"ARIMAX",1,"aapl","aapl",-0.00344193780946389
-"ARIMAX",2,"aapl","aapl",-0.00723129157886317
-"ARIMAX",3,"aapl","aapl",0.00659276934543366
-"ARIMAX",4,"aapl","aapl",-0.00721815476441248
-"ARIMAX",5,"aapl","aapl",-0.0321421264190094
-"ARIMAX",6,"aapl","aapl",0.0349575448118522
-"ARIMAX",7,"aapl","aapl",-0.0206659311916777
-"ARIMAX",8,"aapl","aapl",-0.0153955518332613
-"ARIMAX",9,"aapl","aapl",0.0182819182373936
-"ARIMAX",10,"aapl","aapl",-0.0209034127039406
-"ARIMAX",11,"aapl","aapl",-0.0189820134443
-"ARIMAX",12,"aapl","aapl",-0.00556846266909054
-"ARIMAX",13,"aapl","aapl",0.00687985364343299
-"ARIMAX",14,"aapl","aapl",-0.0398081348918632
-"ARIMAX",15,"aapl","aapl",0.0632270306542269
-"ARIMAX",16,"aapl","aapl",-0.0529015256146518
-"ARIMAX",17,"aapl","aapl",-0.00484242804465577
-"ARIMAX",18,"aapl","aapl",-0.0292551246842452
-"ARIMAX",19,"aapl","aapl",0.00624508900418691
-"ARIMAX",20,"aapl","aapl",0.020192117161179
-"ARMA-GARCH",1,"aapl","aapl",-0.00939648017379907
-"ARMA-GARCH",2,"aapl","aapl",0.0309391428628502
-"ARMA-GARCH",3,"aapl","aapl",-0.0464243570701533
-"ARMA-GARCH",4,"aapl","aapl",-0.031204786579969
-"ARMA-GARCH",5,"aapl","aapl",-0.0730972125669669
-"ARMA-GARCH",6,"aapl","aapl",-0.00546264246413444
-"ARMA-GARCH",7,"aapl","aapl",-0.0287262280300641
-"ARMA-GARCH",8,"aapl","aapl",-0.0282019811015773
-"ARMA-GARCH",9,"aapl","aapl",0.0128265883372053
-"ARMA-GARCH",10,"aapl","aapl",-0.000613150101661635
-"ARMA-GARCH",11,"aapl","aapl",-0.00676273140311656
-"ARMA-GARCH",12,"aapl","aapl",-0.00168957548835515
-"ARMA-GARCH",13,"aapl","aapl",0.0201256068289291
-"ARMA-GARCH",14,"aapl","aapl",-0.0370605504750738
-"ARMA-GARCH",15,"aapl","aapl",0.0701356605855706
-"ARMA-GARCH",16,"aapl","aapl",-0.0469333354197208
-"ARMA-GARCH",17,"aapl","aapl",0.015444954490938
-"ARMA-GARCH",18,"aapl","aapl",-0.0349340187665745
-"ARMA-GARCH",19,"aapl","aapl",0.0230460259538038
-"ARMA-GARCH",20,"aapl","aapl",0.0122641398001191
-"ARMA-GARCH-X",1,"aapl","aapl",-0.00746737698803433
-"ARMA-GARCH-X",2,"aapl","aapl",0.0276213767314047
-"ARMA-GARCH-X",3,"aapl","aapl",-0.0419869477048176
-"ARMA-GARCH-X",4,"aapl","aapl",-0.0189627088432667
-"ARMA-GARCH-X",5,"aapl","aapl",-0.0602034175876788
-"ARMA-GARCH-X",6,"aapl","aapl",0.0129069027119213
-"ARMA-GARCH-X",7,"aapl","aapl",-0.0145504159327683
-"ARMA-GARCH-X",8,"aapl","aapl",-0.0158401503908587
-"ARMA-GARCH-X",9,"aapl","aapl",0.0166733514796174
-"ARMA-GARCH-X",10,"aapl","aapl",-0.012987387554992
-"ARMA-GARCH-X",11,"aapl","aapl",-0.0209829890223022
-"ARMA-GARCH-X",12,"aapl","aapl",-0.018922099012081
-"ARMA-GARCH-X",13,"aapl","aapl",0.0015791916995015
-"ARMA-GARCH-X",14,"aapl","aapl",-0.0455702913198073
-"ARMA-GARCH-X",15,"aapl","aapl",0.0686304226796067
-"ARMA-GARCH-X",16,"aapl","aapl",-0.0483561734821801
-"ARMA-GARCH-X",17,"aapl","aapl",0.0190968266274959
-"ARMA-GARCH-X",18,"aapl","aapl",-0.0258848505919078
-"ARMA-GARCH-X",19,"aapl","aapl",0.0323485312356663
-"ARMA-GARCH-X",20,"aapl","aapl",0.0217067721638372
-"Zero-mean GARCH",1,"aapl","aapl",0.0410738000726178
-"Zero-mean GARCH",2,"aapl","aapl",0.0324435672917253
-"Zero-mean GARCH",3,"aapl","aapl",-0.0461676665741337
-"Zero-mean GARCH",4,"aapl","aapl",-0.0357830254641774
-"Zero-mean GARCH",5,"aapl","aapl",-0.0776507505829769
-"Zero-mean GARCH",6,"aapl","aapl",-0.0109869156712723
-"Zero-mean GARCH",7,"aapl","aapl",-0.0334573960071284
-"Zero-mean GARCH",8,"aapl","aapl",-0.0284082294459815
-"Zero-mean GARCH",9,"aapl","aapl",0.0129202780447444
-"Zero-mean GARCH",10,"aapl","aapl",-0.00111459762219018
-"Zero-mean GARCH",11,"aapl","aapl",-0.00455303753844334
-"Zero-mean GARCH",12,"aapl","aapl",-0.00156612998388292
-"Zero-mean GARCH",13,"aapl","aapl",0.0176782171367168
-"Zero-mean GARCH",14,"aapl","aapl",-0.0321107785969011
-"Zero-mean GARCH",15,"aapl","aapl",0.0665091133717411
-"Zero-mean GARCH",16,"aapl","aapl",-0.0440704598109132
-"Zero-mean GARCH",17,"aapl","aapl",0.00829626653950534
-"Zero-mean GARCH",18,"aapl","aapl",-0.0359887697172044
-"Zero-mean GARCH",19,"aapl","aapl",0.0192391397925559
-"Zero-mean GARCH",20,"aapl","aapl",0.0115978239277819
-"Return VAR",1,"aapl","aapl",0.000960580787697547
-"Return VAR",2,"aapl","aapl",0.054998757214735
-"Return VAR",3,"aapl","aapl",-0.0635732382364585
-"Return VAR",4,"aapl","aapl",-0.0594462099678109
-"Return VAR",5,"aapl","aapl",-0.0870497153164147
-"Return VAR",6,"aapl","aapl",-0.00348807028609685
-"Return VAR",7,"aapl","aapl",-0.0264890369189975
-"Return VAR",8,"aapl","aapl",-0.0216152460821395
-"Return VAR",9,"aapl","aapl",0.0286620020497952
-"Return VAR",10,"aapl","aapl",-0.00664857618061692
-"Return VAR",11,"aapl","aapl",-0.00802843463164168
-"Return VAR",12,"aapl","aapl",-0.0103913625067023
-"Return VAR",13,"aapl","aapl",0.0187520833991687
-"Return VAR",14,"aapl","aapl",-0.0435105486835501
-"Return VAR",15,"aapl","aapl",0.0613234591076587
-"Return VAR",16,"aapl","aapl",-0.0542486814666427
-"Return VAR",17,"aapl","aapl",0.0065679947075132
-"Return VAR",18,"aapl","aapl",-0.00281307664942977
-"Return VAR",19,"aapl","aapl",0.0214412613603716
-"Return VAR",20,"aapl","aapl",0.0336289049443911
-"Return VAR",1,"qqq","aapl",-0.000241395031971149
-"Return VAR",2,"qqq","aapl",0.00676680911538172
-"Return VAR",3,"qqq","aapl",-0.060533771016199
-"Return VAR",4,"qqq","aapl",-0.0472520469792612
-"Return VAR",5,"qqq","aapl",-0.0339466214414266
-"Return VAR",6,"qqq","aapl",0.00801403031182827
-"Return VAR",7,"qqq","aapl",-0.0367745508977527
-"Return VAR",8,"qqq","aapl",-0.043188938249872
-"Return VAR",9,"qqq","aapl",0.0311191651237623
-"Return VAR",10,"qqq","aapl",-0.0120547320953731
-"Return VAR",11,"qqq","aapl",0.0284200451402259
-"Return VAR",12,"qqq","aapl",-0.0312677715288525
-"Return VAR",13,"qqq","aapl",0.0431526305608049
-"Return VAR",14,"qqq","aapl",-0.0621363969785083
-"Return VAR",15,"qqq","aapl",0.0651318907119925
-"Return VAR",16,"qqq","aapl",-0.00427295565558585
-"Return VAR",17,"qqq","aapl",-0.0130541576684885
-"Return VAR",18,"qqq","aapl",-0.0194200217270479
-"Return VAR",19,"qqq","aapl",-0.0143386406002107
-"Return VAR",20,"qqq","aapl",0.0239623738684796
-"Return VAR",1,"aapl","qqq",0.00813682871314817
-"Return VAR",2,"aapl","qqq",0.0874215360722277
-"Return VAR",3,"aapl","qqq",-0.0605046827114347
-"Return VAR",4,"aapl","qqq",-0.019801085579227
-"Return VAR",5,"aapl","qqq",0.025784816195571
-"Return VAR",6,"aapl","qqq",-0.0086214507000065
-"Return VAR",7,"aapl","qqq",-0.0371120403812419
-"Return VAR",8,"aapl","qqq",-0.0149822886877981
-"Return VAR",9,"aapl","qqq",-0.0246094328086376
-"Return VAR",10,"aapl","qqq",0.0229918213731624
-"Return VAR",11,"aapl","qqq",0.0204669075966512
-"Return VAR",12,"aapl","qqq",0.0407802975923827
-"Return VAR",13,"aapl","qqq",0.0285128927383741
-"Return VAR",14,"aapl","qqq",-0.00445510232032114
-"Return VAR",15,"aapl","qqq",0.0151253035868833
-"Return VAR",16,"aapl","qqq",-0.121092255471693
-"Return VAR",17,"aapl","qqq",-0.0359897990654791
-"Return VAR",18,"aapl","qqq",0.0266915374016866
-"Return VAR",19,"aapl","qqq",-0.0164036842691965
-"Return VAR",20,"aapl","qqq",0.097469998185168
-"Return VAR",1,"qqq","qqq",0.00015553493800169
-"Return VAR",2,"qqq","qqq",-0.00489179908857413
-"Return VAR",3,"qqq","qqq",-0.020249267771958
-"Return VAR",4,"qqq","qqq",-0.0540551780150145
-"Return VAR",5,"qqq","qqq",-0.0406683530881604
-"Return VAR",6,"qqq","qqq",0.0186438229119203
-"Return VAR",7,"qqq","qqq",-0.0262658989759736
-"Return VAR",8,"qqq","qqq",-0.00265761044839557
-"Return VAR",9,"qqq","qqq",-0.012887523012724
-"Return VAR",10,"qqq","qqq",0.0816437141867207
-"Return VAR",11,"qqq","qqq",0.040418116841968
-"Return VAR",12,"qqq","qqq",-0.0436231997842134
-"Return VAR",13,"qqq","qqq",-0.00802641957449791
-"Return VAR",14,"qqq","qqq",-0.0158310908427232
-"Return VAR",15,"qqq","qqq",0.0342288667440449
-"Return VAR",16,"qqq","qqq",-0.0382453712930813
-"Return VAR",17,"qqq","qqq",0.00021777047724327
-"Return VAR",18,"qqq","qqq",0.0204710376950123
-"Return VAR",19,"qqq","qqq",-0.0759578026814414
-"Return VAR",20,"qqq","qqq",0.0506942777505578
-"Return VARX",1,"aapl","aapl",0.015665318824298
-"Return VARX",2,"aapl","aapl",0.0399697072370857
-"Return VARX",3,"aapl","aapl",-0.0581869986434692
-"Return VARX",4,"aapl","aapl",-0.0771130134993939
-"Return VARX",5,"aapl","aapl",-0.0984696532455833
-"Return VARX",6,"aapl","aapl",-0.00510773028341917
-"Return VARX",7,"aapl","aapl",-0.0265241317071993
-"Return VARX",8,"aapl","aapl",-0.0113587088869427
-"Return VARX",9,"aapl","aapl",0.0324933542631427
-"Return VARX",10,"aapl","aapl",-0.0086145489394492
-"Return VARX",11,"aapl","aapl",-0.0078640124549409
-"Return VARX",12,"aapl","aapl",3.43022043874223e-05
-"Return VARX",13,"aapl","aapl",0.0162723730016544
-"Return VARX",14,"aapl","aapl",-0.041151344256064
-"Return VARX",15,"aapl","aapl",0.0605508337979811
-"Return VARX",16,"aapl","aapl",-0.0530045677329567
-"Return VARX",17,"aapl","aapl",0.00419439316027452
-"Return VARX",18,"aapl","aapl",-0.0224978597207897
-"Return VARX",19,"aapl","aapl",0.0124811156745663
-"Return VARX",20,"aapl","aapl",0.0231543773354055
-"Return VARX",1,"qqq","aapl",0.00553304164884799
-"Return VARX",2,"qqq","aapl",-0.000655932378450493
-"Return VARX",3,"qqq","aapl",-0.0565099814016678
-"Return VARX",4,"qqq","aapl",-0.0656453473792717
-"Return VARX",5,"qqq","aapl",-0.0463619851931032
-"Return VARX",6,"qqq","aapl",0.004973348786934
-"Return VARX",7,"qqq","aapl",-0.0368614594129814
-"Return VARX",8,"qqq","aapl",-0.0346105340772484
-"Return VARX",9,"qqq","aapl",0.0313429374320641
-"Return VARX",10,"qqq","aapl",-0.0114305935085477
-"Return VARX",11,"qqq","aapl",0.027691326997534
-"Return VARX",12,"qqq","aapl",-0.0221199643905184
-"Return VARX",13,"qqq","aapl",0.0472070853362866
-"Return VARX",14,"qqq","aapl",-0.0582243323734477
-"Return VARX",15,"qqq","aapl",0.0619681528052458
-"Return VARX",16,"qqq","aapl",-0.00460023793527188
-"Return VARX",17,"qqq","aapl",-0.015097262099436
-"Return VARX",18,"qqq","aapl",-0.028727619868388
-"Return VARX",19,"qqq","aapl",-0.0173125527549231
-"Return VARX",20,"qqq","aapl",0.0121181964665568
-"Return VARX",1,"aapl","qqq",0.022693755761957
-"Return VARX",2,"aapl","qqq",0.0748281936090579
-"Return VARX",3,"aapl","qqq",-0.0563195291992812
-"Return VARX",4,"aapl","qqq",-0.0353101412076117
-"Return VARX",5,"aapl","qqq",0.0237608165269692
-"Return VARX",6,"aapl","qqq",-0.0148700333270781
-"Return VARX",7,"aapl","qqq",-0.0291710864186593
-"Return VARX",8,"aapl","qqq",-0.00749808339922753
-"Return VARX",9,"aapl","qqq",-0.0269656119289508
-"Return VARX",10,"aapl","qqq",0.0149492916796741
-"Return VARX",11,"aapl","qqq",0.0185090562471879
-"Return VARX",12,"aapl","qqq",0.042752832020552
-"Return VARX",13,"aapl","qqq",0.0298594348852947
-"Return VARX",14,"aapl","qqq",-0.00438091757165996
-"Return VARX",15,"aapl","qqq",0.0164886069110566
-"Return VARX",16,"aapl","qqq",-0.108891208943457
-"Return VARX",17,"aapl","qqq",-0.0355554951322299
-"Return VARX",18,"aapl","qqq",0.0159232668792355
-"Return VARX",19,"aapl","qqq",-0.0260683716892733
-"Return VARX",20,"aapl","qqq",0.0904235320797618
-"Return VARX",1,"qqq","qqq",0.00220348545375501
-"Return VARX",2,"qqq","qqq",-0.0109793407435704
-"Return VARX",3,"qqq","qqq",-0.0175790990742314
-"Return VARX",4,"qqq","qqq",-0.0745503677120031
-"Return VARX",5,"qqq","qqq",-0.0473852097881028
-"Return VARX",6,"qqq","qqq",0.0125310465120386
-"Return VARX",7,"qqq","qqq",-0.0196286572484829
-"Return VARX",8,"qqq","qqq",0.00525014419659318
-"Return VARX",9,"qqq","qqq",-0.0183809119566701
-"Return VARX",10,"qqq","qqq",0.0773558567879294
-"Return VARX",11,"qqq","qqq",0.0362107887554541
-"Return VARX",12,"qqq","qqq",-0.0445626167028945
-"Return VARX",13,"qqq","qqq",-0.00442976366852684
-"Return VARX",14,"qqq","qqq",-0.0144959107051549
-"Return VARX",15,"qqq","qqq",0.0335910121495855
-"Return VARX",16,"qqq","qqq",-0.026193053699687
-"Return VARX",17,"qqq","qqq",0.00165365670921675
-"Return VARX",18,"qqq","qqq",0.0212915928769132
-"Return VARX",19,"qqq","qqq",-0.0794025126317357
-"Return VARX",20,"qqq","qqq",0.0398136278130651
-"VAR(1)",1,"aapl","aapl",0.0333861917547847
-"VAR(1)",2,"aapl","aapl",0.0610934417603922
-"VAR(1)",3,"aapl","aapl",-0.061118148531311
-"VAR(1)",4,"aapl","aapl",-0.0633893668488686
-"VAR(1)",5,"aapl","aapl",-0.0846345572082117
-"VAR(1)",6,"aapl","aapl",-0.00343648744755128
-"VAR(1)",7,"aapl","aapl",-0.0248378263611217
-"VAR(1)",8,"aapl","aapl",-0.0161504412554917
-"VAR(1)",9,"aapl","aapl",0.0303428644212432
-"VAR(1)",10,"aapl","aapl",-0.00521686403411125
-"VAR(1)",11,"aapl","aapl",-0.00713654514811363
-"VAR(1)",12,"aapl","aapl",-0.00986969799599863
-"VAR(1)",13,"aapl","aapl",0.0206349665838742
-"VAR(1)",14,"aapl","aapl",-0.0396651070653356
-"VAR(1)",15,"aapl","aapl",0.065894331892464
-"VAR(1)",16,"aapl","aapl",-0.0516228235914772
-"VAR(1)",17,"aapl","aapl",0.00109928889914834
-"VAR(1)",18,"aapl","aapl",-0.00154335251586273
-"VAR(1)",19,"aapl","aapl",0.0185049410842544
-"VAR(1)",20,"aapl","aapl",0.0320102834857234
-"VAR(1)",1,"qqq","aapl",-0.0720415371892077
-"VAR(1)",2,"qqq","aapl",0.0120799339867429
-"VAR(1)",3,"qqq","aapl",-0.0580747911999777
-"VAR(1)",4,"qqq","aapl",-0.0353384376713099
-"VAR(1)",5,"qqq","aapl",-0.0244414350913908
-"VAR(1)",6,"qqq","aapl",0.016879758638691
-"VAR(1)",7,"qqq","aapl",-0.0348678724885871
-"VAR(1)",8,"qqq","aapl",-0.0324566931272153
-"VAR(1)",9,"qqq","aapl",0.0346077253629363
-"VAR(1)",10,"qqq","aapl",-0.00946677983139759
-"VAR(1)",11,"qqq","aapl",0.0358045924690022
-"VAR(1)",12,"qqq","aapl",-0.0253565199928836
-"VAR(1)",13,"qqq","aapl",0.0466918984923406
-"VAR(1)",14,"qqq","aapl",-0.0594575979562498
-"VAR(1)",15,"qqq","aapl",0.0749696046551773
-"VAR(1)",16,"qqq","aapl",-0.00972541087248727
-"VAR(1)",17,"qqq","aapl",-0.00976253019445031
-"VAR(1)",18,"qqq","aapl",-0.0140104303102134
-"VAR(1)",19,"qqq","aapl",-0.0124400253480224
-"VAR(1)",20,"qqq","aapl",0.0234991615288354
-"VAR(1)",1,"aapl","qqq",-0.0252229082686674
-"VAR(1)",2,"aapl","qqq",0.0849899568869051
-"VAR(1)",3,"aapl","qqq",-0.0603490163978179
-"VAR(1)",4,"aapl","qqq",-0.029864398123904
-"VAR(1)",5,"aapl","qqq",0.0191434153465116
-"VAR(1)",6,"aapl","qqq",-0.00796454058383753
-"VAR(1)",7,"aapl","qqq",-0.0426544135108236
-"VAR(1)",8,"aapl","qqq",-0.0217832627734054
-"VAR(1)",9,"aapl","qqq",-0.0326841190998492
-"VAR(1)",10,"aapl","qqq",0.0158049020561391
-"VAR(1)",11,"aapl","qqq",0.0101154701354616
-"VAR(1)",12,"aapl","qqq",0.0303024166813248
-"VAR(1)",13,"aapl","qqq",0.0294500779526504
-"VAR(1)",14,"aapl","qqq",-0.0118151240810942
-"VAR(1)",15,"aapl","qqq",0.0193901283391004
-"VAR(1)",16,"aapl","qqq",-0.124085220013117
-"VAR(1)",17,"aapl","qqq",-0.0488541758100969
-"VAR(1)",18,"aapl","qqq",0.017150110583208
-"VAR(1)",19,"aapl","qqq",-0.0307846278152126
-"VAR(1)",20,"aapl","qqq",0.0922044103721389
-"VAR(1)",1,"qqq","qqq",-0.0868450572039282
-"VAR(1)",2,"qqq","qqq",4.39154878743504e-05
-"VAR(1)",3,"qqq","qqq",-0.0222248994507932
-"VAR(1)",4,"qqq","qqq",-0.0492448782738709
-"VAR(1)",5,"qqq","qqq",-0.0419797170623358
-"VAR(1)",6,"qqq","qqq",0.0207848802979577
-"VAR(1)",7,"qqq","qqq",-0.0271240117247883
-"VAR(1)",8,"qqq","qqq",-0.001421254547314
-"VAR(1)",9,"qqq","qqq",-0.0181703428175952
-"VAR(1)",10,"qqq","qqq",0.0783702246674422
-"VAR(1)",11,"qqq","qqq",0.0372125665850101
-"VAR(1)",12,"qqq","qqq",-0.0495374803477513
-"VAR(1)",13,"qqq","qqq",-0.00444602044269058
-"VAR(1)",14,"qqq","qqq",-0.0230932330711033
-"VAR(1)",15,"qqq","qqq",0.0363133402922916
-"VAR(1)",16,"qqq","qqq",-0.0423447707711902
-"VAR(1)",17,"qqq","qqq",0.0057790234124992
-"VAR(1)",18,"qqq","qqq",0.0253360542832643
-"VAR(1)",19,"qqq","qqq",-0.084404337584472
-"VAR(1)",20,"qqq","qqq",0.0526310246980608
-"VARX(1)",1,"aapl","aapl",0.0770768804575263
-"VARX(1)",2,"aapl","aapl",0.0511415348642064
-"VARX(1)",3,"aapl","aapl",-0.0571029079816001
-"VARX(1)",4,"aapl","aapl",-0.0793531640558085
-"VARX(1)",5,"aapl","aapl",-0.0952003053185341
-"VARX(1)",6,"aapl","aapl",-0.010710808896623
-"VARX(1)",7,"aapl","aapl",-0.0212944128719024
-"VARX(1)",8,"aapl","aapl",-0.00929686012694951
-"VARX(1)",9,"aapl","aapl",0.0373563222135196
-"VARX(1)",10,"aapl","aapl",-0.00554912110678343
-"VARX(1)",11,"aapl","aapl",-0.0120103881960008
-"VARX(1)",12,"aapl","aapl",-0.00200759088158791
-"VARX(1)",13,"aapl","aapl",0.0205843257962433
-"VARX(1)",14,"aapl","aapl",-0.0381021316623211
-"VARX(1)",15,"aapl","aapl",0.0620133970630857
-"VARX(1)",16,"aapl","aapl",-0.0496647600653215
-"VARX(1)",17,"aapl","aapl",-0.00212916108417798
-"VARX(1)",18,"aapl","aapl",-0.00434279125051882
-"VARX(1)",19,"aapl","aapl",0.0175206299223319
-"VARX(1)",20,"aapl","aapl",0.0244057704267081
-"VARX(1)",1,"qqq","aapl",0.0204226538541284
-"VARX(1)",2,"qqq","aapl",0.00527159926491675
-"VARX(1)",3,"qqq","aapl",-0.0524663675139498
-"VARX(1)",4,"qqq","aapl",-0.0607563941739188
-"VARX(1)",5,"qqq","aapl",-0.0462716350062457
-"VARX(1)",6,"qqq","aapl",0.00342710739021422
-"VARX(1)",7,"qqq","aapl",-0.0389962661116204
-"VARX(1)",8,"qqq","aapl",-0.025553762397506
-"VARX(1)",9,"qqq","aapl",0.036551458541155
-"VARX(1)",10,"qqq","aapl",-0.00683328590042654
-"VARX(1)",11,"qqq","aapl",0.0320368702278524
-"VARX(1)",12,"qqq","aapl",-0.0145715049628192
-"VARX(1)",13,"qqq","aapl",0.0445030429721558
-"VARX(1)",14,"qqq","aapl",-0.0556542118783384
-"VARX(1)",15,"qqq","aapl",0.0662722544273448
-"VARX(1)",16,"qqq","aapl",-0.00707108859362118
-"VARX(1)",17,"qqq","aapl",-0.0199652837501709
-"VARX(1)",18,"qqq","aapl",-0.0194317692451872
-"VARX(1)",19,"qqq","aapl",-0.0121859619745774
-"VARX(1)",20,"qqq","aapl",0.0115993135603324
-"VARX(1)",1,"aapl","qqq",0.00399757607264343
-"VARX(1)",2,"aapl","qqq",0.0668870434935007
-"VARX(1)",3,"aapl","qqq",-0.058852132123391
-"VARX(1)",4,"aapl","qqq",-0.0553482480251429
-"VARX(1)",5,"aapl","qqq",0.015688178459277
-"VARX(1)",6,"aapl","qqq",-0.0127068019759609
-"VARX(1)",7,"aapl","qqq",-0.0364189709561417
-"VARX(1)",8,"aapl","qqq",-0.0119477291886066
-"VARX(1)",9,"aapl","qqq",-0.0276557724227803
-"VARX(1)",10,"aapl","qqq",0.0098047038447784
-"VARX(1)",11,"aapl","qqq",0.00231213660165434
-"VARX(1)",12,"aapl","qqq",0.0372640479474377
-"VARX(1)",13,"aapl","qqq",0.0269177395998957
-"VARX(1)",14,"aapl","qqq",-0.00721368251283355
-"VARX(1)",15,"aapl","qqq",0.0162712714877722
-"VARX(1)",16,"aapl","qqq",-0.11718024137058
-"VARX(1)",17,"aapl","qqq",-0.0539887142178759
-"VARX(1)",18,"aapl","qqq",0.0132977836598279
-"VARX(1)",19,"aapl","qqq",-0.0331035138742516
-"VARX(1)",20,"aapl","qqq",0.082271227975048
-"VARX(1)",1,"qqq","qqq",-0.0427114758235682
-"VARX(1)",2,"qqq","qqq",-0.0129993596253184
-"VARX(1)",3,"qqq","qqq",-0.015280341368972
-"VARX(1)",4,"qqq","qqq",-0.0784156493446513
-"VARX(1)",5,"qqq","qqq",-0.0507955767546322
-"VARX(1)",6,"qqq","qqq",0.0145968173089504
-"VARX(1)",7,"qqq","qqq",-0.0258346548597542
-"VARX(1)",8,"qqq","qqq",0.00621240315541129
-"VARX(1)",9,"qqq","qqq",-0.0235988509784464
-"VARX(1)",10,"qqq","qqq",0.0752703068302793
-"VARX(1)",11,"qqq","qqq",0.031047382210918
-"VARX(1)",12,"qqq","qqq",-0.0436398992389289
-"VARX(1)",13,"qqq","qqq",-0.00422494341849234
-"VARX(1)",14,"qqq","qqq",-0.0141747869291447
-"VARX(1)",15,"qqq","qqq",0.0336914200244731
-"VARX(1)",16,"qqq","qqq",-0.0322153783849753
-"VARX(1)",17,"qqq","qqq",-0.00735496349716097
-"VARX(1)",18,"qqq","qqq",0.022381660142276
-"VARX(1)",19,"qqq","qqq",-0.0830744875401314
-"VARX(1)",20,"qqq","qqq",0.0381927725016535
-"Price regression",1,"aapl","aapl",0.0087088302072325
-"Price regression",2,"aapl","aapl",0.0819465682352664
-"Price regression",3,"aapl","aapl",-0.0147578549296056
-"Price regression",4,"aapl","aapl",-0.037382868949335
-"Price regression",5,"aapl","aapl",-0.055535517169063
-"Price regression",6,"aapl","aapl",-0.00708382222498882
-"Price regression",7,"aapl","aapl",-0.0337348596695682
-"Price regression",8,"aapl","aapl",-0.0181404712007521
-"Price regression",9,"aapl","aapl",0.0224675552347079
-"Price regression",10,"aapl","aapl",-0.0129867197474234
-"Price regression",11,"aapl","aapl",-0.0110855708874334
-"Price regression",12,"aapl","aapl",-0.00123136880139928
-"Price regression",13,"aapl","aapl",0.018103627218512
-"Price regression",14,"aapl","aapl",-0.0425696740160186
-"Price regression",15,"aapl","aapl",0.0653358105096715
-"Price regression",16,"aapl","aapl",-0.0568467696643692
-"Price regression",17,"aapl","aapl",-0.00129433429851186
-"Price regression",18,"aapl","aapl",-0.0283389076703936
-"Price regression",19,"aapl","aapl",-0.000801482017460361
-"Price regression",20,"aapl","aapl",0.0140470749003923
-"Opening-gap regression",1,"aapl","aapl",-0.0425580475832148
-"Opening-gap regression",2,"aapl","aapl",0.0905449110144379
-"Opening-gap regression",3,"aapl","aapl",-0.123670154778579
-"Opening-gap regression",4,"aapl","aapl",-0.0232285287573108
-"Opening-gap regression",5,"aapl","aapl",-0.0625297296574007
-"Opening-gap regression",6,"aapl","aapl",-0.0178048791805576
-"Opening-gap regression",7,"aapl","aapl",-0.0174799771457882
-"Opening-gap regression",8,"aapl","aapl",-0.0468915263791048
-"Opening-gap regression",9,"aapl","aapl",0.0112474361479763
-"Opening-gap regression",10,"aapl","aapl",0.0147972146296147
-"Opening-gap regression",11,"aapl","aapl",0.0289156912496727
-"Opening-gap regression",12,"aapl","aapl",-0.0423483465807468
-"Opening-gap regression",13,"aapl","aapl",0.0390941560381118
-"Opening-gap regression",14,"aapl","aapl",-0.0308978881286192
-"Opening-gap regression",15,"aapl","aapl",0.0615007421210535
-"Opening-gap regression",16,"aapl","aapl",-0.0463828622761095
-"Opening-gap regression",17,"aapl","aapl",-0.0433954175865188
-"Opening-gap regression",18,"aapl","aapl",-0.0233062310543957
-"Opening-gap regression",19,"aapl","aapl",-0.0459866771238729
-"Opening-gap regression",20,"aapl","aapl",-0.0227030593842568
+"ARIMA",1,"aapl","aapl",-0.00438625876558033
+"ARIMA",2,"aapl","aapl",0.0594086166609602
+"ARIMA",3,"aapl","aapl",-0.0639492922655137
+"ARIMA",4,"aapl","aapl",-0.0617442894269542
+"ARIMA",5,"aapl","aapl",-0.0851583417336067
+"ARIMA",6,"aapl","aapl",-0.00244584727186976
+"ARIMA",7,"aapl","aapl",-0.0269261059859356
+"ARIMA",8,"aapl","aapl",-0.0188438802427349
+"ARIMA",9,"aapl","aapl",0.0293631651923782
+"ARIMA",10,"aapl","aapl",-0.00847682133180072
+"ARIMA",11,"aapl","aapl",-0.00901307539958266
+"ARIMA",12,"aapl","aapl",-0.0138702279051836
+"ARIMA",13,"aapl","aapl",0.0197818652915125
+"ARIMA",14,"aapl","aapl",-0.0460597178658751
+"ARIMA",15,"aapl","aapl",0.0671278798111377
+"ARIMA",16,"aapl","aapl",-0.0531482852198535
+"ARIMA",17,"aapl","aapl",0.00191580754439636
+"ARIMA",18,"aapl","aapl",0.000117681949513218
+"ARIMA",19,"aapl","aapl",0.0198588433633672
+"ARIMA",20,"aapl","aapl",0.0322918470065148
+"ARIMAX",1,"aapl","aapl",-0.00348318146466478
+"ARIMAX",2,"aapl","aapl",-0.00699500497999022
+"ARIMAX",3,"aapl","aapl",0.00639506338520927
+"ARIMAX",4,"aapl","aapl",-0.00785555274876546
+"ARIMAX",5,"aapl","aapl",-0.0306243645575761
+"ARIMAX",6,"aapl","aapl",0.0349923642399134
+"ARIMAX",7,"aapl","aapl",-0.0211654231607383
+"ARIMAX",8,"aapl","aapl",-0.0155472138192056
+"ARIMAX",9,"aapl","aapl",0.0190318858046418
+"ARIMAX",10,"aapl","aapl",-0.0210474172089554
+"ARIMAX",11,"aapl","aapl",-0.0186893179316941
+"ARIMAX",12,"aapl","aapl",-0.00680062829956406
+"ARIMAX",13,"aapl","aapl",0.00747745785325572
+"ARIMAX",14,"aapl","aapl",-0.0422453412323268
+"ARIMAX",15,"aapl","aapl",0.0643878948081091
+"ARIMAX",16,"aapl","aapl",-0.0510299092332803
+"ARIMAX",17,"aapl","aapl",-0.00958400124554974
+"ARIMAX",18,"aapl","aapl",-0.027749375354657
+"ARIMAX",19,"aapl","aapl",0.00793040304925869
+"ARIMAX",20,"aapl","aapl",0.0212896583174473
+"ARMA-GARCH",1,"aapl","aapl",-0.00904388915749708
+"ARMA-GARCH",2,"aapl","aapl",0.0308209472110601
+"ARMA-GARCH",3,"aapl","aapl",-0.0474289977254902
+"ARMA-GARCH",4,"aapl","aapl",-0.0328201292010396
+"ARMA-GARCH",5,"aapl","aapl",-0.0715157677547475
+"ARMA-GARCH",6,"aapl","aapl",-0.00475906176418003
+"ARMA-GARCH",7,"aapl","aapl",-0.0285849296951533
+"ARMA-GARCH",8,"aapl","aapl",-0.0283652784545363
+"ARMA-GARCH",9,"aapl","aapl",0.0139179803029448
+"ARMA-GARCH",10,"aapl","aapl",-0.00102153304730442
+"ARMA-GARCH",11,"aapl","aapl",-0.00657813885261362
+"ARMA-GARCH",12,"aapl","aapl",-0.00292767760488615
+"ARMA-GARCH",13,"aapl","aapl",0.0205675854246592
+"ARMA-GARCH",14,"aapl","aapl",-0.0387794397969638
+"ARMA-GARCH",15,"aapl","aapl",0.0703069737979015
+"ARMA-GARCH",16,"aapl","aapl",-0.0459456009867381
+"ARMA-GARCH",17,"aapl","aapl",0.0114955525360953
+"ARMA-GARCH",18,"aapl","aapl",-0.0334787969273957
+"ARMA-GARCH",19,"aapl","aapl",0.0245558929051708
+"ARMA-GARCH",20,"aapl","aapl",0.0133870911742855
+"ARMA-GARCH-X",1,"aapl","aapl",-0.00613409009881254
+"ARMA-GARCH-X",2,"aapl","aapl",0.023290412335909
+"ARMA-GARCH-X",3,"aapl","aapl",-0.0438553504898538
+"ARMA-GARCH-X",4,"aapl","aapl",-0.0194677671891772
+"ARMA-GARCH-X",5,"aapl","aapl",-0.0544467358745383
+"ARMA-GARCH-X",6,"aapl","aapl",0.0148235413489329
+"ARMA-GARCH-X",7,"aapl","aapl",-0.0128802234663332
+"ARMA-GARCH-X",8,"aapl","aapl",-0.0174874044575884
+"ARMA-GARCH-X",9,"aapl","aapl",0.0153852743619466
+"ARMA-GARCH-X",10,"aapl","aapl",-0.0126878808706909
+"ARMA-GARCH-X",11,"aapl","aapl",-0.02155662613639
+"ARMA-GARCH-X",12,"aapl","aapl",-0.0185629608563556
+"ARMA-GARCH-X",13,"aapl","aapl",0.00487784879595871
+"ARMA-GARCH-X",14,"aapl","aapl",-0.0452929074998803
+"ARMA-GARCH-X",15,"aapl","aapl",0.0694236038288896
+"ARMA-GARCH-X",16,"aapl","aapl",-0.0447350632580521
+"ARMA-GARCH-X",17,"aapl","aapl",0.0152858432634424
+"ARMA-GARCH-X",18,"aapl","aapl",-0.0254637055146503
+"ARMA-GARCH-X",19,"aapl","aapl",0.0323572140478275
+"ARMA-GARCH-X",20,"aapl","aapl",0.020230667131041
+"Zero-mean GARCH",1,"aapl","aapl",0.0404072133846166
+"Zero-mean GARCH",2,"aapl","aapl",0.0323747208602876
+"Zero-mean GARCH",3,"aapl","aapl",-0.0472280862077402
+"Zero-mean GARCH",4,"aapl","aapl",-0.0373592785304026
+"Zero-mean GARCH",5,"aapl","aapl",-0.0763431188120939
+"Zero-mean GARCH",6,"aapl","aapl",-0.0101343721238699
+"Zero-mean GARCH",7,"aapl","aapl",-0.0334007656305465
+"Zero-mean GARCH",8,"aapl","aapl",-0.0283872420447789
+"Zero-mean GARCH",9,"aapl","aapl",0.0142023630494738
+"Zero-mean GARCH",10,"aapl","aapl",-0.0015836559764007
+"Zero-mean GARCH",11,"aapl","aapl",-0.00436034879629338
+"Zero-mean GARCH",12,"aapl","aapl",-0.00279862969975081
+"Zero-mean GARCH",13,"aapl","aapl",0.0180895005316295
+"Zero-mean GARCH",14,"aapl","aapl",-0.0338475972691846
+"Zero-mean GARCH",15,"aapl","aapl",0.0669191717564153
+"Zero-mean GARCH",16,"aapl","aapl",-0.0435329537003043
+"Zero-mean GARCH",17,"aapl","aapl",0.00453752691263767
+"Zero-mean GARCH",18,"aapl","aapl",-0.0345817794497058
+"Zero-mean GARCH",19,"aapl","aapl",0.0206251501223094
+"Zero-mean GARCH",20,"aapl","aapl",0.0125773067598974
+"Return VAR",1,"aapl","aapl",0.00100429963733744
+"Return VAR",2,"aapl","aapl",0.0547096933720783
+"Return VAR",3,"aapl","aapl",-0.0647211442193652
+"Return VAR",4,"aapl","aapl",-0.0602403543004251
+"Return VAR",5,"aapl","aapl",-0.0856339040744214
+"Return VAR",6,"aapl","aapl",-0.0033342799048728
+"Return VAR",7,"aapl","aapl",-0.0257563165644938
+"Return VAR",8,"aapl","aapl",-0.021766578159776
+"Return VAR",9,"aapl","aapl",0.0296506652546353
+"Return VAR",10,"aapl","aapl",-0.00648050982437311
+"Return VAR",11,"aapl","aapl",-0.00830595568692959
+"Return VAR",12,"aapl","aapl",-0.0111081053112898
+"Return VAR",13,"aapl","aapl",0.0196533142712265
+"Return VAR",14,"aapl","aapl",-0.0448428959967291
+"Return VAR",15,"aapl","aapl",0.0613598975748042
+"Return VAR",16,"aapl","aapl",-0.0534374133383687
+"Return VAR",17,"aapl","aapl",0.00375065641007762
+"Return VAR",18,"aapl","aapl",-0.00216345243298303
+"Return VAR",19,"aapl","aapl",0.0227122666807791
+"Return VAR",20,"aapl","aapl",0.0343791463704931
+"Return VAR",1,"qqq","aapl",-0.000407090406415987
+"Return VAR",2,"qqq","aapl",0.00720276022362243
+"Return VAR",3,"qqq","aapl",-0.0594965270071144
+"Return VAR",4,"qqq","aapl",-0.0462059489919308
+"Return VAR",5,"qqq","aapl",-0.0351645407370586
+"Return VAR",6,"qqq","aapl",0.00686221842341473
+"Return VAR",7,"qqq","aapl",-0.0366941686423862
+"Return VAR",8,"qqq","aapl",-0.0436807842193877
+"Return VAR",9,"qqq","aapl",0.0311266604181273
+"Return VAR",10,"qqq","aapl",-0.0116137117742701
+"Return VAR",11,"qqq","aapl",0.0285362163199698
+"Return VAR",12,"qqq","aapl",-0.0297015097955953
+"Return VAR",13,"qqq","aapl",0.0433143943793935
+"Return VAR",14,"qqq","aapl",-0.0605022293822724
+"Return VAR",15,"qqq","aapl",0.0647232432470486
+"Return VAR",16,"qqq","aapl",-0.00552059886863048
+"Return VAR",17,"qqq","aapl",-0.00917127198064281
+"Return VAR",18,"qqq","aapl",-0.0215874219408952
+"Return VAR",19,"qqq","aapl",-0.0151803963038955
+"Return VAR",20,"qqq","aapl",0.0231600005366018
+"Return VAR",1,"aapl","qqq",0.00775648781262357
+"Return VAR",2,"aapl","qqq",0.0878837241030594
+"Return VAR",3,"aapl","qqq",-0.0594106515020815
+"Return VAR",4,"aapl","qqq",-0.0245178936839766
+"Return VAR",5,"aapl","qqq",0.0301896701043812
+"Return VAR",6,"aapl","qqq",-0.00709402254361662
+"Return VAR",7,"aapl","qqq",-0.0370007683339557
+"Return VAR",8,"aapl","qqq",-0.0142587934728546
+"Return VAR",9,"aapl","qqq",-0.0224748429353786
+"Return VAR",10,"aapl","qqq",0.023940989383972
+"Return VAR",11,"aapl","qqq",0.0204974419069718
+"Return VAR",12,"aapl","qqq",0.0392548797246754
+"Return VAR",13,"aapl","qqq",0.0288610648007969
+"Return VAR",14,"aapl","qqq",-0.00703787784374967
+"Return VAR",15,"aapl","qqq",0.0146798343679443
+"Return VAR",16,"aapl","qqq",-0.116143387381288
+"Return VAR",17,"aapl","qqq",-0.0366018884550143
+"Return VAR",18,"aapl","qqq",0.0263965966332972
+"Return VAR",19,"aapl","qqq",-0.0153735454369134
+"Return VAR",20,"aapl","qqq",0.0996579122302084
+"Return VAR",1,"qqq","qqq",9.19865265027008e-05
+"Return VAR",2,"qqq","qqq",-0.00533510450385612
+"Return VAR",3,"qqq","qqq",-0.0214805235221411
+"Return VAR",4,"qqq","qqq",-0.0485162855169471
+"Return VAR",5,"qqq","qqq",-0.0457728969161317
+"Return VAR",6,"qqq","qqq",0.0167009970463915
+"Return VAR",7,"qqq","qqq",-0.0260888247989138
+"Return VAR",8,"qqq","qqq",-0.00347763299244925
+"Return VAR",9,"qqq","qqq",-0.0153968767154293
+"Return VAR",10,"qqq","qqq",0.080401949090454
+"Return VAR",11,"qqq","qqq",0.0402023492112997
+"Return VAR",12,"qqq","qqq",-0.0416695899622496
+"Return VAR",13,"qqq","qqq",-0.00809769181913239
+"Return VAR",14,"qqq","qqq",-0.0128266575059321
+"Return VAR",15,"qqq","qqq",0.0351461587485959
+"Return VAR",16,"qqq","qqq",-0.0438881879224661
+"Return VAR",17,"qqq","qqq",0.000930969794501947
+"Return VAR",18,"qqq","qqq",0.0207329301365716
+"Return VAR",19,"qqq","qqq",-0.0773728394894843
+"Return VAR",20,"qqq","qqq",0.0475610626247203
+"Return VARX",1,"aapl","aapl",0.0157105964342501
+"Return VARX",2,"aapl","aapl",0.0397284319140819
+"Return VARX",3,"aapl","aapl",-0.059507474241941
+"Return VARX",4,"aapl","aapl",-0.0776611224506097
+"Return VARX",5,"aapl","aapl",-0.0967064136471994
+"Return VARX",6,"aapl","aapl",-0.00495238269890036
+"Return VARX",7,"aapl","aapl",-0.026056172514162
+"Return VARX",8,"aapl","aapl",-0.0115074348098455
+"Return VARX",9,"aapl","aapl",0.0333769436433798
+"Return VARX",10,"aapl","aapl",-0.00851661311600903
+"Return VARX",11,"aapl","aapl",-0.00796512136064454
+"Return VARX",12,"aapl","aapl",-0.00113522045737599
+"Return VARX",13,"aapl","aapl",0.0170395230740682
+"Return VARX",14,"aapl","aapl",-0.0430209269364697
+"Return VARX",15,"aapl","aapl",0.0609518762351813
+"Return VARX",16,"aapl","aapl",-0.051821560543137
+"Return VARX",17,"aapl","aapl",0.000214842724906596
+"Return VARX",18,"aapl","aapl",-0.0215803261608275
+"Return VARX",19,"aapl","aapl",0.0142233078125869
+"Return VARX",20,"aapl","aapl",0.0242594096091487
+"Return VARX",1,"qqq","aapl",0.00536991698732795
+"Return VARX",2,"qqq","aapl",-0.000442306375804499
+"Return VARX",3,"qqq","aapl",-0.0558540125788791
+"Return VARX",4,"qqq","aapl",-0.0649752977931145
+"Return VARX",5,"qqq","aapl",-0.0475491444507858
+"Return VARX",6,"qqq","aapl",0.00410243063697387
+"Return VARX",7,"qqq","aapl",-0.036945432582252
+"Return VARX",8,"qqq","aapl",-0.0351042604463814
+"Return VARX",9,"qqq","aapl",0.0313948604825939
+"Return VARX",10,"qqq","aapl",-0.0109511698600549
+"Return VARX",11,"qqq","aapl",0.0278251247805008
+"Return VARX",12,"qqq","aapl",-0.0209145708958385
+"Return VARX",13,"qqq","aapl",0.04703350606341
+"Return VARX",14,"qqq","aapl",-0.0568442698931646
+"Return VARX",15,"qqq","aapl",0.0614186898167908
+"Return VARX",16,"qqq","aapl",-0.00560937754620042
+"Return VARX",17,"qqq","aapl",-0.0115288253828883
+"Return VARX",18,"qqq","aapl",-0.0307931633330338
+"Return VARX",19,"qqq","aapl",-0.0179921165743208
+"Return VARX",20,"qqq","aapl",0.0114294173379476
+"Return VARX",1,"aapl","qqq",0.0226465477734284
+"Return VARX",2,"aapl","qqq",0.0755202285296348
+"Return VARX",3,"aapl","qqq",-0.0547697722914625
+"Return VARX",4,"aapl","qqq",-0.040601250981326
+"Return VARX",5,"aapl","qqq",0.0292342783459535
+"Return VARX",6,"aapl","qqq",-0.013204206665894
+"Return VARX",7,"aapl","qqq",-0.0292583576450711
+"Return VARX",8,"aapl","qqq",-0.00657200368848166
+"Return VARX",9,"aapl","qqq",-0.0244504388439851
+"Return VARX",10,"aapl","qqq",0.0159706846678048
+"Return VARX",11,"aapl","qqq",0.0188025239686835
+"Return VARX",12,"aapl","qqq",0.0408228374375058
+"Return VARX",13,"aapl","qqq",0.0303419919377932
+"Return VARX",14,"aapl","qqq",-0.00763920448135825
+"Return VARX",15,"aapl","qqq",0.0161222596061956
+"Return VARX",16,"aapl","qqq",-0.102891594244849
+"Return VARX",17,"aapl","qqq",-0.0368201887382103
+"Return VARX",18,"aapl","qqq",0.0155452842053799
+"Return VARX",19,"aapl","qqq",-0.0245480608787796
+"Return VARX",20,"aapl","qqq",0.0933961403123227
+"Return VARX",1,"qqq","qqq",0.00209754089005573
+"Return VARX",2,"qqq","qqq",-0.0114311294782086
+"Return VARX",3,"qqq","qqq",-0.0186129010439094
+"Return VARX",4,"qqq","qqq",-0.0703126138165056
+"Return VARX",5,"qqq","qqq",-0.0516710222516113
+"Return VARX",6,"qqq","qqq",0.0111647608981499
+"Return VARX",7,"qqq","qqq",-0.0194281000404139
+"Return VARX",8,"qqq","qqq",0.00464260417414214
+"Return VARX",9,"qqq","qqq",-0.0204544884939516
+"Return VARX",10,"qqq","qqq",0.0763477483027747
+"Return VARX",11,"qqq","qqq",0.035866220171293
+"Return VARX",12,"qqq","qqq",-0.0429742613616671
+"Return VARX",13,"qqq","qqq",-0.00458356029528441
+"Return VARX",14,"qqq","qqq",-0.0118315374864469
+"Return VARX",15,"qqq","qqq",0.0340162931374854
+"Return VARX",16,"qqq","qqq",-0.0307990103273677
+"Return VARX",17,"qqq","qqq",0.00257846938617844
+"Return VARX",18,"qqq","qqq",0.0216399761333049
+"Return VARX",19,"qqq","qqq",-0.0807925926874083
+"Return VARX",20,"qqq","qqq",0.0371529271887555
+"VAR(1)",1,"aapl","aapl",0.0331141932080777
+"VAR(1)",2,"aapl","aapl",0.0610882340227038
+"VAR(1)",3,"aapl","aapl",-0.0616330119552006
+"VAR(1)",4,"aapl","aapl",-0.0639662288668874
+"VAR(1)",5,"aapl","aapl",-0.0835311301898897
+"VAR(1)",6,"aapl","aapl",-0.003120736346988
+"VAR(1)",7,"aapl","aapl",-0.0242906079918621
+"VAR(1)",8,"aapl","aapl",-0.0160183074249975
+"VAR(1)",9,"aapl","aapl",0.0311109759310045
+"VAR(1)",10,"aapl","aapl",-0.00503575074774033
+"VAR(1)",11,"aapl","aapl",-0.00715870238734702
+"VAR(1)",12,"aapl","aapl",-0.0103568931947592
+"VAR(1)",13,"aapl","aapl",0.0213927378264911
+"VAR(1)",14,"aapl","aapl",-0.0404708050961651
+"VAR(1)",15,"aapl","aapl",0.0661196508978772
+"VAR(1)",16,"aapl","aapl",-0.0510298340351531
+"VAR(1)",17,"aapl","aapl",-0.0007304171238823
+"VAR(1)",18,"aapl","aapl",-0.00089473223323581
+"VAR(1)",19,"aapl","aapl",0.0193374182014909
+"VAR(1)",20,"aapl","aapl",0.0325208021495762
+"VAR(1)",1,"qqq","aapl",-0.0716292625812045
+"VAR(1)",2,"qqq","aapl",0.012144887446109
+"VAR(1)",3,"qqq","aapl",-0.0573880390114094
+"VAR(1)",4,"qqq","aapl",-0.0342189377445702
+"VAR(1)",5,"qqq","aapl",-0.0260509544111966
+"VAR(1)",6,"qqq","aapl",0.0156825046854719
+"VAR(1)",7,"qqq","aapl",-0.0348751455665273
+"VAR(1)",8,"qqq","aapl",-0.0329764304846808
+"VAR(1)",9,"qqq","aapl",0.0339730421852868
+"VAR(1)",10,"qqq","aapl",-0.00931223098313807
+"VAR(1)",11,"qqq","aapl",0.035591068535332
+"VAR(1)",12,"qqq","aapl",-0.0238241008512693
+"VAR(1)",13,"qqq","aapl",0.0463210414887192
+"VAR(1)",14,"qqq","aapl",-0.0577946462997398
+"VAR(1)",15,"qqq","aapl",0.0745446886660725
+"VAR(1)",16,"qqq","aapl",-0.0109797624060448
+"VAR(1)",17,"qqq","aapl",-0.0059950063874171
+"VAR(1)",18,"qqq","aapl",-0.0159967285162638
+"VAR(1)",19,"qqq","aapl",-0.013685245734882
+"VAR(1)",20,"qqq","aapl",0.0223307663474325
+"VAR(1)",1,"aapl","qqq",-0.0265676229693161
+"VAR(1)",2,"aapl","qqq",0.0852910252200903
+"VAR(1)",3,"aapl","qqq",-0.0593795019989647
+"VAR(1)",4,"aapl","qqq",-0.0332235535294026
+"VAR(1)",5,"aapl","qqq",0.0220085397432813
+"VAR(1)",6,"aapl","qqq",-0.00710457564718199
+"VAR(1)",7,"aapl","qqq",-0.0425762796529235
+"VAR(1)",8,"aapl","qqq",-0.0215832398122502
+"VAR(1)",9,"aapl","qqq",-0.0311824246845752
+"VAR(1)",10,"aapl","qqq",0.0164820704557659
+"VAR(1)",11,"aapl","qqq",0.0100126341838486
+"VAR(1)",12,"aapl","qqq",0.0291774912016884
+"VAR(1)",13,"aapl","qqq",0.0299611894074984
+"VAR(1)",14,"aapl","qqq",-0.0136176942257995
+"VAR(1)",15,"aapl","qqq",0.0185830712403602
+"VAR(1)",16,"aapl","qqq",-0.120793445841435
+"VAR(1)",17,"aapl","qqq",-0.0491877747728233
+"VAR(1)",18,"aapl","qqq",0.0166507172179744
+"VAR(1)",19,"aapl","qqq",-0.0300618451996666
+"VAR(1)",20,"aapl","qqq",0.0938293688138156
+"VAR(1)",1,"qqq","qqq",-0.0839402990101036
+"VAR(1)",2,"qqq","qqq",-0.000148574451053794
+"VAR(1)",3,"qqq","qqq",-0.02385773785445
+"VAR(1)",4,"qqq","qqq",-0.0427347307926395
+"VAR(1)",5,"qqq","qqq",-0.0469689043396138
+"VAR(1)",6,"qqq","qqq",0.0187097803243351
+"VAR(1)",7,"qqq","qqq",-0.0265238014070349
+"VAR(1)",8,"qqq","qqq",-0.00205422311992819
+"VAR(1)",9,"qqq","qqq",-0.0201801429594834
+"VAR(1)",10,"qqq","qqq",0.0773636480503718
+"VAR(1)",11,"qqq","qqq",0.0371862619756338
+"VAR(1)",12,"qqq","qqq",-0.0470461197114022
+"VAR(1)",13,"qqq","qqq",-0.00464161743894196
+"VAR(1)",14,"qqq","qqq",-0.0197582164560321
+"VAR(1)",15,"qqq","qqq",0.0378459598228949
+"VAR(1)",16,"qqq","qqq",-0.0482040515612971
+"VAR(1)",17,"qqq","qqq",0.00694019149756179
+"VAR(1)",18,"qqq","qqq",0.0257906391242104
+"VAR(1)",19,"qqq","qqq",-0.085082779411025
+"VAR(1)",20,"qqq","qqq",0.0495271148933315
+"VARX(1)",1,"aapl","aapl",0.0766727988361829
+"VARX(1)",2,"aapl","aapl",0.0511719533260422
+"VARX(1)",3,"aapl","aapl",-0.0577231346289019
+"VARX(1)",4,"aapl","aapl",-0.0798764749239338
+"VARX(1)",5,"aapl","aapl",-0.0939257219653684
+"VARX(1)",6,"aapl","aapl",-0.0103094727584187
+"VARX(1)",7,"aapl","aapl",-0.0210547452155561
+"VARX(1)",8,"aapl","aapl",-0.00912810554321239
+"VARX(1)",9,"aapl","aapl",0.0379170066389383
+"VARX(1)",10,"aapl","aapl",-0.00552910231194596
+"VARX(1)",11,"aapl","aapl",-0.0118085919416142
+"VARX(1)",12,"aapl","aapl",-0.00284241845185632
+"VARX(1)",13,"aapl","aapl",0.0211396293285071
+"VARX(1)",14,"aapl","aapl",-0.0391588144955152
+"VARX(1)",15,"aapl","aapl",0.0623793540653591
+"VARX(1)",16,"aapl","aapl",-0.048993763117835
+"VARX(1)",17,"aapl","aapl",-0.00447657536167864
+"VARX(1)",18,"aapl","aapl",-0.0034755643641823
+"VARX(1)",19,"aapl","aapl",0.0186137894966139
+"VARX(1)",20,"aapl","aapl",0.0250741528795597
+"VARX(1)",1,"qqq","aapl",0.0208221303055977
+"VARX(1)",2,"qqq","aapl",0.00519048087857297
+"VARX(1)",3,"qqq","aapl",-0.0518007669922264
+"VARX(1)",4,"qqq","aapl",-0.0598324317803763
+"VARX(1)",5,"qqq","aapl",-0.0478129224565496
+"VARX(1)",6,"qqq","aapl",0.00264219353122213
+"VARX(1)",7,"qqq","aapl",-0.0390526232645373
+"VARX(1)",8,"qqq","aapl",-0.0259133955403145
+"VARX(1)",9,"qqq","aapl",0.0359899846414846
+"VARX(1)",10,"qqq","aapl",-0.00653944493909043
+"VARX(1)",11,"qqq","aapl",0.0318167212444469
+"VARX(1)",12,"qqq","aapl",-0.0133003304805874
+"VARX(1)",13,"qqq","aapl",0.043970490078296
+"VARX(1)",14,"qqq","aapl",-0.0541558293768033
+"VARX(1)",15,"qqq","aapl",0.0657481017286338
+"VARX(1)",16,"qqq","aapl",-0.00803630091759669
+"VARX(1)",17,"qqq","aapl",-0.0166171187290834
+"VARX(1)",18,"qqq","aapl",-0.0211340517989832
+"VARX(1)",19,"qqq","aapl",-0.01353020504061
+"VARX(1)",20,"qqq","aapl",0.0106270064633048
+"VARX(1)",1,"aapl","qqq",0.00249912494378363
+"VARX(1)",2,"aapl","qqq",0.0671956275874456
+"VARX(1)",3,"aapl","qqq",-0.0577043052312147
+"VARX(1)",4,"aapl","qqq",-0.0591465951963749
+"VARX(1)",5,"aapl","qqq",0.0191215393861256
+"VARX(1)",6,"aapl","qqq",-0.0117718253030377
+"VARX(1)",7,"aapl","qqq",-0.0366358491787755
+"VARX(1)",8,"aapl","qqq",-0.0116219789520302
+"VARX(1)",9,"aapl","qqq",-0.0261192967771621
+"VARX(1)",10,"aapl","qqq",0.0103798179306537
+"VARX(1)",11,"aapl","qqq",0.00228597001022694
+"VARX(1)",12,"aapl","qqq",0.0357942116014374
+"VARX(1)",13,"aapl","qqq",0.0272937558992823
+"VARX(1)",14,"aapl","qqq",-0.00941979853146232
+"VARX(1)",15,"aapl","qqq",0.0155196655846889
+"VARX(1)",16,"aapl","qqq",-0.113449301251168
+"VARX(1)",17,"aapl","qqq",-0.054665587063157
+"VARX(1)",18,"aapl","qqq",0.0128337817688897
+"VARX(1)",19,"aapl","qqq",-0.0321649031752045
+"VARX(1)",20,"aapl","qqq",0.0842309907142564
+"VARX(1)",1,"qqq","qqq",-0.0402895573768666
+"VARX(1)",2,"qqq","qqq",-0.0131953396515466
+"VARX(1)",3,"qqq","qqq",-0.0166255317053263
+"VARX(1)",4,"qqq","qqq",-0.0729769419518435
+"VARX(1)",5,"qqq","qqq",-0.0554286365416541
+"VARX(1)",6,"qqq","qqq",0.013069108321732
+"VARX(1)",7,"qqq","qqq",-0.0253011020637967
+"VARX(1)",8,"qqq","qqq",0.00571165929725607
+"VARX(1)",9,"qqq","qqq",-0.0253695047444726
+"VARX(1)",10,"qqq","qqq",0.0744158129822404
+"VARX(1)",11,"qqq","qqq",0.0308944840629321
+"VARX(1)",12,"qqq","qqq",-0.0414856677345268
+"VARX(1)",13,"qqq","qqq",-0.00443188825433617
+"VARX(1)",14,"qqq","qqq",-0.0110069748255687
+"VARX(1)",15,"qqq","qqq",0.0346953033272656
+"VARX(1)",16,"qqq","qqq",-0.0371269014398068
+"VARX(1)",17,"qqq","qqq",-0.00618504471175909
+"VARX(1)",18,"qqq","qqq",0.0228801335673548
+"VARX(1)",19,"qqq","qqq",-0.0840444948440492
+"VARX(1)",20,"qqq","qqq",0.0354446426370379
+"Price regression",1,"aapl","aapl",0.0087793483302641
+"Price regression",2,"aapl","aapl",0.082025087200468
+"Price regression",3,"aapl","aapl",-0.0153447851895136
+"Price regression",4,"aapl","aapl",-0.0379679829466603
+"Price regression",5,"aapl","aapl",-0.0536731577335973
+"Price regression",6,"aapl","aapl",-0.0065361373315082
+"Price regression",7,"aapl","aapl",-0.0337707341389225
+"Price regression",8,"aapl","aapl",-0.0182711188281408
+"Price regression",9,"aapl","aapl",0.0230140724409264
+"Price regression",10,"aapl","aapl",-0.0134703374543393
+"Price regression",11,"aapl","aapl",-0.0107807867667546
+"Price regression",12,"aapl","aapl",-0.00281908957235621
+"Price regression",13,"aapl","aapl",0.0184762727642088
+"Price regression",14,"aapl","aapl",-0.044680901242597
+"Price regression",15,"aapl","aapl",0.0659948166345038
+"Price regression",16,"aapl","aapl",-0.0552137416736522
+"Price regression",17,"aapl","aapl",-0.00557742210263898
+"Price regression",18,"aapl","aapl",-0.0268401017560034
+"Price regression",19,"aapl","aapl",0.000929013078683436
+"Price regression",20,"aapl","aapl",0.0152303444223788
+"Opening-gap regression",1,"aapl","aapl",-0.0426530833711879
+"Opening-gap regression",2,"aapl","aapl",0.0899619095942034
+"Opening-gap regression",3,"aapl","aapl",-0.12498353666666
+"Opening-gap regression",4,"aapl","aapl",-0.0237957364992694
+"Opening-gap regression",5,"aapl","aapl",-0.0597166429367261
+"Opening-gap regression",6,"aapl","aapl",-0.0166553209821136
+"Opening-gap regression",7,"aapl","aapl",-0.0175282500992109
+"Opening-gap regression",8,"aapl","aapl",-0.0463318732902845
+"Opening-gap regression",9,"aapl","aapl",0.0123915586637219
+"Opening-gap regression",10,"aapl","aapl",0.0152077843571903
+"Opening-gap regression",11,"aapl","aapl",0.0297070792115239
+"Opening-gap regression",12,"aapl","aapl",-0.0439328536215019
+"Opening-gap regression",13,"aapl","aapl",0.0399461505727894
+"Opening-gap regression",14,"aapl","aapl",-0.0323809636185324
+"Opening-gap regression",15,"aapl","aapl",0.0607599487522387
+"Opening-gap regression",16,"aapl","aapl",-0.0437998322881173
+"Opening-gap regression",17,"aapl","aapl",-0.046022807550889
+"Opening-gap regression",18,"aapl","aapl",-0.0243431515270848
+"Opening-gap regression",19,"aapl","aapl",-0.0445701966295713
+"Opening-gap regression",20,"aapl","aapl",-0.0219157914801366
