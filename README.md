@@ -41,6 +41,39 @@ For a forecast issued the night before, we retained the previous close as the pr
 
 For the opening update, the gap regression reduced RMSE relative to the opening price in each of 2023, 2024 and 2025 and in the 2026 review period. In 2026, observing the open reduced MAE by about $0.45. The regression reduced it by a further $0.052. Its error exceeded $5 on 39 of 214 days. The 2026 period had already been inspected during development and is reported as a historical check.
 
+## Time series models (`aapl_time_series.Rmd`)
+
+This notebook adds the course's time series models to the prior-close comparison. It uses only the two daily input files, so it runs without the Alpaca data. Every model is refitted each day on the previous 756 sessions and scored on the same 752 target dates as above, with target dates from 2026 scored separately.
+
+| Model | Description |
+|---|---|
+| ARIMA | ARIMA on daily log returns |
+| ARIMAX | ARIMA with the previous session's open-to-close return and closing position as regressors |
+| ARMA-GARCH | ARIMA mean with GARCH variance |
+| ARMA-GARCH-X | ARMA-GARCH with the same two mean regressors and log relative volume in the variance |
+| VAR(1) | AAPL and QQQ log closing prices |
+| VARX(1) | VAR(1) with the two mean regressors as exogenous variables |
+
+Model orders, GARCH orders and error distributions were chosen once by BIC on the 756 sessions before the evaluation period and then held fixed. The selected models are ARIMA(1,0,0), GARCH(1,1) with Student-t errors, and GARCH(1,2) with Student-t errors for the covariate version. A Johansen test on the same window found no cointegration between AAPL and QQQ, so no error correction model was included. The notebook also reproduces the price regression, ridge and XGBoost from the main notebook; their scores match the saved tables.
+
+Results for 2023–2025, alongside the previous close:
+
+| Forecast | RMSE | MAE | Within $5 | Out-of-sample R² | 95% interval coverage | Mean interval width |
+|---|---:|---:|---:|---:|---:|---:|
+| Previous close | $3.2290 | $2.1993 | 686/752 | 0 | 96.0% | $14.22 |
+| ARIMA | $3.2345 | $2.2004 | 685/752 | −0.34% | 96.0% | $14.21 |
+| ARIMAX | $3.2485 | $2.2159 | 683/752 | −1.21% | 96.3% | $14.13 |
+| ARMA-GARCH | $3.2233 | $2.1940 | 684/752 | 0.36% | 94.4% | $12.75 |
+| ARMA-GARCH-X | $3.2730 | $2.2256 | 690/752 | −2.74% | 94.2% | $12.56 |
+| VAR(1) | $3.2310 | $2.2235 | 685/752 | −0.12% | 96.0% | $14.17 |
+| VARX(1) | $3.2432 | $2.2280 | 685/752 | −0.88% | 96.3% | $14.15 |
+
+Out-of-sample R² is the share of the previous close's squared error that a model removes. The previous close's interval assumes normal returns with the standard deviation of the 756-session window.
+
+No model consistently beat the previous close as a point forecast. ARMA-GARCH had the lowest three-year RMSE, but it was worse than the previous close in 2023 and in 2026. The regressors made every model worse. The GARCH models gave narrower intervals with coverage closer to 95%: in 2023 the ARMA-GARCH interval covered 96.8% of closes with a mean width of $9.70, against 99.2% and $13.14 for the previous close; in 2025 it widened to $16.59 as volatility rose. All interval forecasts covered only about 92% of closes in 2025 and 2026.
+
+Section 8 of the notebook forecasts the session after the last date in the data, with a 95% interval for each model. Set `update_data <- TRUE` to append prices through the latest close from Yahoo Finance before forecasting; this requires `quantmod`. The notebook also uses `forecast`, `rugarch`, `vars`, `urca` and `xgboost`. Fitted results are cached in `aapl_cache/`.
+
 ## Reproducing the analysis in RStudio
 
 - Open the project from the branch root. Open the R Markdown analysis notebook and run its historical chunks in order. The file `Starting Code` contains the team’s original exploration.

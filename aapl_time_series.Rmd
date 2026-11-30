@@ -1,0 +1,382 @@
+---
+title: "AAPL Next-Day Closing Price: Time Series Models"
+output:
+  html_document:
+    toc: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+for (pkg in c("forecast", "rugarch", "vars", "urca", "xgboost"))
+  if (!requireNamespace(pkg, quietly = TRUE)) stop("Install package '", pkg, "'.")
+library(rugarch)
+```
+
+# 1. Settings
+
+```{r settings}
+workers     <- as.integer(Sys.getenv("AAPL_WORKERS", "4"))   # cores for the GARCH refits
+window_size <- 756L                                           # trading days per training window
+test_start  <- as.Date("2023-01-01")                          # test targets: 2023 to 2025
+test_end    <- as.Date("2025-12-31")
+update_data <- FALSE      # TRUE: append prices through the latest close from Yahoo Finance
+cache_dir   <- "aapl_cache"
+dir.create(cache_dir, showWarnings = FALSE)
+```
+
+Every model is refitted each day on the previous 756 trading days and forecasts
+the next day's close. Test targets are the trading days of 2023 to 2025, the
+same 752 days scored in `AAPL_next_day_forcast.Rmd`; target days from 2026 on
+are scored separately as a later check. Section 8 forecasts the day after the
+last close in the data.
+
+# 2. Data
+
+```{r data}
+aapl <- read.csv("MacroTrends_Data_Download_AAPL.csv", skip = 14)
+aapl$date <- as.Date(aapl$date)
+aapl <- aapl[order(aapl$date), c("date", "open", "high", "low", "close", "volume")]
+qqq <- read.csv("QQQ_daily.csv")
+qqq$date <- as.Date(qqq$date)
+
+if (update_data) {
+  yahoo <- function(symbol) {
+    x <- quantmod::getSymbols(symbol, src = "yahoo", from = "2024-01-01", auto.assign = FALSE)
+    data.frame(date = as.Date(zoo::index(x)), open = as.numeric(x[, 1]), high = as.numeric(x[, 2]),
+               low = as.numeric(x[, 3]), close = as.numeric(x[, 4]), volume = as.numeric(x[, 5]))
+  }
+  append_new <- function(old, new, col) {
+    both <- intersect(old$date, new$date)
+    gap <- max(abs(new[[col]][match(both, new$date)] / old[[col]][match(both, old$date)] - 1))
+    if (gap > 0.005) stop("Yahoo and file prices differ by up to ", round(100 * gap, 2), "% on shared dates.")
+    rbind(old, new[new$date > max(old$date), names(old)])
+  }
+  aapl <- append_new(aapl, yahoo("AAPL"), "close")
+  q <- yahoo("QQQ")
+  qqq <- append_new(qqq, data.frame(date = q$date, qqq_close = q$close), "qqq_close")
+}
+
+d <- aapl
+d$qqq_close <- qqq$qqq_close[match(d$date, qqq$date)]
+stopifnot(!anyDuplicated(d$date), !is.unsorted(d$date))
+```
+
+# 3. Variables
+
+```{r variables}
+lag_k <- function(x, k) c(rep(NA, k), head(x, -k))
+d$lr      <- log(d$close / lag_k(d$close, 1))                 # daily log return
+d$oc      <- log(d$close / d$open)                            # open-to-close log return
+range_hl  <- d$high - d$low
+d$cpos    <- ifelse(range_hl > 0, (d$close - d$low) / range_hl - 0.5, 0)   # close position in day's range
+prior_vol <- as.numeric(stats::filter(lag_k(d$volume, 1), rep(1 / 20, 20), sides = 1))
+d$lrv     <- log(d$volume / prior_vol)                        # log volume relative to previous 20 days
+d$lp_aapl <- log(d$close)
+d$lp_qqq  <- log(d$qqq_close)
+
+targets  <- which(d$date >= test_start)                       # test and later-check target days
+origins  <- targets - 1L                                      # forecast made at the previous close
+first_tr <- targets[1] - window_size - 1L                     # earliest row any model needs
+stopifnot(first_tr > 25L, all(diff(targets) == 1L),
+          all(is.finite(as.matrix(d[(first_tr - 1L):nrow(d),
+            c("lr", "oc", "cpos", "lrv", "lp_aapl", "lp_qqq")]))))
+period <- ifelse(d$date[targets] <= test_end, format(d$date[targets], "%Y"), "2026 check")
+stopifnot(sum(period != "2026 check") == 752L)
+
+mean_cov <- c("oc", "cpos")                                    # mean covariates, from the forecast day
+sel_rows <- (targets[1] - window_size):(targets[1] - 1L)       # selection window: 756 days before the test
+```
+
+A return on day *t* is explained only by covariates from day *t − 1*, so every
+covariate is known when the forecast is made.
+
+# 4. Selecting specifications on the window before the test period
+
+## ARIMA and ARIMAX (BIC)
+
+```{r select-arima}
+fit_a  <- forecast::auto.arima(d$lr[sel_rows], d = 0, ic = "bic", seasonal = FALSE,
+  stepwise = FALSE, approximation = FALSE, max.p = 5, max.q = 5, max.order = 5)
+fit_ax <- forecast::auto.arima(d$lr[sel_rows], d = 0, ic = "bic", seasonal = FALSE,
+  stepwise = FALSE, approximation = FALSE, max.p = 5, max.q = 5, max.order = 5,
+  xreg = as.matrix(d[sel_rows - 1L, mean_cov]))
+spec_a  <- list(order = forecast::arimaorder(fit_a)[c(1, 3)],  mean = "intercept" %in% names(coef(fit_a)))
+spec_ax <- list(order = forecast::arimaorder(fit_ax)[c(1, 3)], mean = "intercept" %in% names(coef(fit_ax)))
+fit_a; fit_ax
+```
+
+## ARMA-GARCH (BIC)
+
+The ARMA part is the one selected above; the GARCH order and error
+distribution are chosen by BIC. The covariate version adds the two mean
+covariates and relative volume in the variance equation.
+
+```{r select-garch}
+make_spec <- function(order, dist, arma, include_mean, mean_x = NULL, var_x = NULL)
+  ugarchspec(variance.model = list(model = "sGARCH", garchOrder = order, external.regressors = var_x),
+             mean.model = list(armaOrder = arma, include.mean = include_mean, external.regressors = mean_x),
+             distribution.model = dist)
+
+garch_grid <- expand.grid(p = 1:2, q = 0:2, dist = c("norm", "std"), stringsAsFactors = FALSE)
+garch_grid <- garch_grid[paste(garch_grid$p, garch_grid$q) %in% c("1 0", "1 1", "2 1", "1 2"), ]
+
+select_garch <- function(arma, include_mean, covariates) {
+  mx <- if (covariates) as.matrix(d[sel_rows - 1L, mean_cov]) else NULL
+  vx <- if (covariates) as.matrix(d[sel_rows - 1L, "lrv", drop = FALSE]) else NULL
+  garch_grid$BIC <- sapply(seq_len(nrow(garch_grid)), function(k) {
+    sp  <- make_spec(c(garch_grid$p[k], garch_grid$q[k]), garch_grid$dist[k], arma, include_mean, mx, vx)
+    fit <- tryCatch(ugarchfit(sp, d$lr[sel_rows], solver = "hybrid"), error = function(e) NULL)
+    if (is.null(fit) || fit@fit$convergence != 0) NA else infocriteria(fit)[2]
+  })
+  garch_grid
+}
+grid_g  <- select_garch(spec_a$order,  spec_a$mean,  FALSE)
+grid_gx <- select_garch(spec_ax$order, spec_ax$mean, TRUE)
+best <- function(g) list(order = c(g$p[which.min(g$BIC)], g$q[which.min(g$BIC)]), dist = g$dist[which.min(g$BIC)])
+spec_g  <- c(best(grid_g),  list(arma = spec_a$order,  mean = spec_a$mean,  covariates = FALSE))
+spec_gx <- c(best(grid_gx), list(arma = spec_ax$order, mean = spec_ax$mean, covariates = TRUE))
+knitr::kable(grid_g,  digits = 4, row.names = FALSE, caption = "ARMA-GARCH: BIC on the selection window")
+knitr::kable(grid_gx, digits = 4, row.names = FALSE, caption = "ARMA-GARCH with covariates: BIC on the selection window")
+```
+
+## Cointegration (Johansen test)
+
+The VECM is included only if the trace test finds exactly one cointegrating
+relationship between the AAPL and QQQ log prices at the 5% level.
+`ca.jo` requires at least two lags in levels (`K = 2`).
+
+```{r johansen}
+jo_sel <- urca::ca.jo(cbind(aapl = d$lp_aapl[sel_rows], qqq = d$lp_qqq[sel_rows]),
+                      type = "trace", ecdet = "const", K = 2, spec = "transitory")
+summary(jo_sel)
+trace_stat <- jo_sel@teststat; crit <- jo_sel@cval[, "5pct"]          # rows: r <= 1, r = 0
+coint_rank <- if (trace_stat[2] < crit[2]) 0L else if (trace_stat[1] < crit[1]) 1L else 2L
+use_vecm   <- coint_rank == 1L
+cat("Cointegration rank:", coint_rank, "| VECM included:", use_vecm, "\n")
+```
+
+# 5. Models
+
+Each function takes a forecast origin (row *i*, the last close used) and
+returns the forecast close for the next day with a 95% interval. Price
+forecasts are today's close × exp(forecast log return).
+
+```{r models}
+ret_rows <- function(i) (i - window_size + 1L):i                     # 756 returns or prices ending at i
+to_price <- function(i, x) d$close[i] * exp(x)
+
+previous_close <- function(i) {
+  s <- sd(d$lr[ret_rows(i)])
+  c(d$close[i], to_price(i, qnorm(c(0.025, 0.975)) * s))
+}
+
+arima_one <- function(spec, covariates) function(i) {
+  rw <- ret_rows(i)
+  xr <- if (covariates) as.matrix(d[rw - 1L, mean_cov]) else NULL
+  nx <- if (covariates) as.matrix(d[i, mean_cov]) else NULL
+  ord <- c(spec$order[1], 0, spec$order[2])
+  tryCatch({
+    # xreg is passed only when used: forecast() re-reads it by name from the model's call
+    if (covariates) {
+      fit <- forecast::Arima(d$lr[rw], order = ord, include.mean = spec$mean, xreg = xr)
+      f <- forecast::forecast(fit, h = 1, level = 95, xreg = nx)
+    } else {
+      fit <- forecast::Arima(d$lr[rw], order = ord, include.mean = spec$mean)
+      f <- forecast::forecast(fit, h = 1, level = 95)
+    }
+    to_price(i, c(f$mean[1], f$lower[1], f$upper[1]))
+  }, error = function(e) rep(NA_real_, 3))
+}
+
+var_one <- function(covariates) function(i) {
+  rw <- ret_rows(i)
+  ex <- if (covariates) as.matrix(d[rw - 1L, mean_cov]) else NULL
+  fit <- vars::VAR(cbind(aapl = d$lp_aapl[rw], qqq = d$lp_qqq[rw]), p = 1, type = "const", exogen = ex)
+  # One-day forecast from the AAPL equation (vars' predict() cannot find exogenous
+  # variables created inside a function, so the forecast is computed directly)
+  eq <- fit$varresult$aapl
+  newx <- c(aapl.l1 = d$lp_aapl[i], qqq.l1 = d$lp_qqq[i], const = 1,
+            if (covariates) unlist(d[i, mean_cov]))
+  mu <- sum(coef(eq)[names(newx)] * newx)
+  exp(mu + c(0, qnorm(c(0.025, 0.975)) * summary(eq)$sigma))
+}
+
+vecm_one <- function(i) {
+  rw <- ret_rows(i)
+  jo <- urca::ca.jo(cbind(aapl = d$lp_aapl[rw], qqq = d$lp_qqq[rw]),
+                    type = "trace", ecdet = "const", K = 2, spec = "transitory")
+  f <- predict(vars::vec2var(jo, r = 1), n.ahead = 1, ci = 0.95)$fcst$aapl
+  exp(f[1, c("fcst", "lower", "upper")])
+}
+
+garch_interval <- function(i, mu, sigma, dist, shape) {
+  q <- if (dist == "norm") qnorm(c(0.025, 0.975)) else
+    sapply(c(0.025, 0.975), function(p) qdist("std", p, mu = 0, sigma = 1, shape = shape))
+  to_price(i, c(mu, mu + q * sigma))
+}
+
+garch_one <- function(spec) function(i) {                            # used for the final forecast
+  rw <- ret_rows(i)
+  mx <- if (spec$covariates) as.matrix(d[rw - 1L, mean_cov]) else NULL
+  vx <- if (spec$covariates) as.matrix(d[rw - 1L, "lrv", drop = FALSE]) else NULL
+  fit <- ugarchfit(make_spec(spec$order, spec$dist, spec$arma, spec$mean, mx, vx), d$lr[rw], solver = "hybrid")
+  ext <- if (spec$covariates) list(mregfor = as.matrix(d[i, mean_cov]),
+                                   vregfor = as.matrix(d[i, "lrv", drop = FALSE])) else NULL
+  f <- ugarchforecast(fit, n.ahead = 1, external.forecast = ext)
+  garch_interval(i, fitted(f)[1], sigma(f)[1], spec$dist, coef(fit)["shape"])
+}
+
+garch_roll <- function(spec) {                                       # rolling forecasts for all targets
+  data_rows <- (targets[1] - window_size):max(targets)
+  mx <- if (spec$covariates) as.matrix(d[data_rows - 1L, mean_cov]) else NULL
+  vx <- if (spec$covariates) as.matrix(d[data_rows - 1L, "lrv", drop = FALSE]) else NULL
+  cl <- parallel::makePSOCKcluster(workers)
+  on.exit(parallel::stopCluster(cl))
+  parallel::clusterEvalQ(cl, library(rugarch))
+  roll <- ugarchroll(make_spec(spec$order, spec$dist, spec$arma, spec$mean, mx, vx), d$lr[data_rows],
+    n.ahead = 1, forecast.length = length(targets), refit.every = 1, refit.window = "moving",
+    window.size = window_size, solver = "hybrid", calculate.VaR = FALSE, keep.coef = FALSE, cluster = cl)
+  for (k in 1:2) if (convergence(roll) != 0) roll <- resume(roll, solver = "gosolnp", cluster = cl)
+  stopifnot(convergence(roll) == 0)
+  r <- as.data.frame(roll)
+  t(sapply(seq_along(origins), function(k)
+    garch_interval(origins[k], r$Mu[k], r$Sigma[k], spec$dist, r$Shape[k])))
+}
+```
+
+The three models from `AAPL_next_day_forcast.Rmd` that use only daily data
+are reproduced with the same features, window and settings: the price
+regression, ridge and XGBoost. They give point forecasts only.
+
+```{r earlier-models}
+p_feat <- data.frame(
+  aapl_ret_1d     = d$close / lag_k(d$close, 1) - 1,
+  aapl_ret_5d     = d$close / lag_k(d$close, 5) - 1,
+  intraday_return = d$close / d$open - 1,
+  close_position  = ifelse(range_hl > 0, (d$close - d$low) / range_hl - 0.5, NA))
+p_feat$next_return <- c(d$close[-1], NA) / d$close - 1
+p_x <- as.matrix(p_feat[, 1:4]); p_y <- p_feat$next_return
+train_rows <- function(i) (i - window_size):(i - 1L)
+
+price_regression <- function(i) {
+  fit <- lm(next_return ~ ., data = p_feat[train_rows(i), ])
+  c(d$close[i] * (1 + predict(fit, newdata = p_feat[i, ])), NA, NA)
+}
+
+ridge <- function(i, lambda = 1) {
+  tr <- train_rows(i); x <- p_x[tr, ]
+  center <- colMeans(x); spread <- apply(x, 2, sd)
+  z <- scale(x, center = center, scale = spread)
+  slopes <- solve(crossprod(z) + window_size * lambda * diag(ncol(z)), crossprod(z, p_y[tr] - mean(p_y[tr])))
+  c(d$close[i] * (1 + mean(p_y[tr]) + sum((p_x[i, ] - center) / spread * slopes)), NA, NA)
+}
+
+xgb_params <- list(objective = "reg:squarederror", tree_method = "hist", max_depth = 2L,
+  min_child_weight = 30, eta = 0.05, max_bin = 64L, base_score = 0, nthread = 1L, seed = 586L)
+xgb <- function(i) {
+  tr <- train_rows(i)
+  fit <- xgboost::xgb.train(params = xgb_params, nrounds = 30L, verbose = 0L,
+    data = xgboost::xgb.DMatrix(p_x[tr, , drop = FALSE], label = p_y[tr], nthread = 1L))
+  c(d$close[i] * (1 + predict(fit, xgboost::xgb.DMatrix(p_x[i, , drop = FALSE], nthread = 1L))), NA, NA)
+}
+```
+
+# 6. Rolling forecasts
+
+```{r rolling}
+models <- list(
+  "Previous close"         = previous_close,
+  "ARIMA"                  = arima_one(spec_a, FALSE),
+  "ARIMAX"                 = arima_one(spec_ax, TRUE),
+  "ARMA-GARCH"             = "garch",
+  "ARMA-GARCH-X"           = "garch_x",
+  "VAR(1)"                 = var_one(FALSE),
+  "VARX(1)"                = var_one(TRUE),
+  "Price regression"       = price_regression,
+  "Ridge"                  = ridge,
+  "XGBoost"                = xgb)
+if (use_vecm) models <- append(models, list("VECM" = vecm_one), after = 7)
+
+run_model <- function(name) {
+  file <- file.path(cache_dir, paste0(gsub("[^A-Za-z0-9]+", "_", name), "_", format(max(d$date)), ".rds"))
+  if (file.exists(file)) return(readRDS(file))
+  t0 <- proc.time()[3]
+  m <- models[[name]]
+  fc <- if (identical(m, "garch")) garch_roll(spec_g) else if (identical(m, "garch_x")) garch_roll(spec_gx) else
+    t(sapply(origins, m))
+  out <- data.frame(model = name, period = period, target_date = d$date[targets],
+                    origin_close = d$close[origins], actual = d$close[targets],
+                    point = fc[, 1], lower = fc[, 2], upper = fc[, 3])
+  saveRDS(out, file)
+  cat(name, ":", round((proc.time()[3] - t0) / 60, 1), "min\n", file = stderr())
+  out
+}
+res <- do.call(rbind, lapply(names(models), run_model))
+failed <- tapply(is.na(res$point), res$model, sum)
+if (any(failed > 0)) print(failed[failed > 0])
+```
+
+# 7. Scores
+
+```{r scores, results='asis'}
+pooled <- res[res$period %in% c("2023", "2024", "2025"), ]
+pooled$period <- "2023-2025"
+scored <- rbind(res, pooled)
+
+score <- function(x) {
+  x <- x[!is.na(x$point), ]
+  e <- x$point - x$actual; e0 <- x$origin_close - x$actual
+  moved <- x$point != x$origin_close
+  has_pi <- !anyNA(x$lower)
+  data.frame(period = x$period[1], model = x$model[1], days = nrow(x),
+    RMSE = sqrt(mean(e^2)), MAE = mean(abs(e)), within_5 = sum(abs(e) <= 5),
+    R2_vs_prev_close = 1 - sum(e^2) / sum(e0^2),
+    direction = if (any(moved)) mean(sign(x$point - x$origin_close)[moved] ==
+                                     sign(x$actual - x$origin_close)[moved]) else NA,
+    coverage_95 = if (has_pi) mean(x$actual >= x$lower & x$actual <= x$upper) else NA,
+    mean_width = if (has_pi) mean(x$upper - x$lower) else NA)
+}
+scores <- do.call(rbind, lapply(split(scored, list(scored$period, scored$model), drop = TRUE), score))
+scores$model <- factor(scores$model, levels = names(models))
+scores <- scores[order(scores$period, scores$model), ]
+rownames(scores) <- NULL
+
+for (p in c("2023-2025", "2023", "2024", "2025", "2026 check")) {
+  print(knitr::kable(scores[scores$period == p, -1], digits = 4, row.names = FALSE, caption = p))
+  cat("\n\n")
+}
+write.csv(scores, "AAPL_time_series_scores.csv", row.names = FALSE)
+```
+
+- `R2_vs_prev_close`: share of the previous close's squared error removed (positive is better).
+- `direction`: share of days the forecast moved in the right direction, among days it predicted a change.
+- `coverage_95` and `mean_width`: share of actual closes inside the 95% interval, and its average width in dollars.
+
+Check against the saved results of `AAPL_next_day_forcast.Rmd` (2023 to 2025,
+RMSE); the reproduced models should match:
+
+```{r reproduce-check}
+if (file.exists("AAPL_step5b_model_scores.csv")) {
+  saved <- read.csv("AAPL_step5b_model_scores.csv")
+  saved <- saved[saved$period == "All years", ]
+  map <- c(Baseline = "Previous close", AAPL_price = "Price regression", AAPL_ridge = "Ridge", AAPL_xgb = "XGBoost")
+  now <- scores[scores$period == "2023-2025", ]
+  print(data.frame(model = map[saved$model], saved_RMSE = saved$RMSE,
+                   RMSE_here = now$RMSE[match(map[saved$model], now$model)]), row.names = FALSE)
+}
+```
+
+# 8. Forecast for the next trading day
+
+```{r next-day}
+last <- nrow(d)
+target <- max(d$date) + 1
+while (format(target, "%u") %in% c("6", "7")) target <- target + 1
+final_models <- models
+final_models[["ARMA-GARCH"]]   <- garch_one(spec_g)
+final_models[["ARMA-GARCH-X"]] <- garch_one(spec_gx)
+fc <- t(sapply(final_models, function(m) m(last)))
+knitr::kable(data.frame(model = names(final_models), forecast = fc[, 1], lower_95 = fc[, 2], upper_95 = fc[, 3]),
+  digits = 2, row.names = FALSE,
+  caption = paste0("Forecast close for ", target, " (data through ", max(d$date), ", close $", d$close[last], ")"))
+```
