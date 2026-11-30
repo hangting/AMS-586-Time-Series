@@ -10,18 +10,20 @@ date: "2026-11-22"
 for (pkg in c("dplyr", "zoo", "xgboost", "sandwich", "lmtest"))
   if (!requireNamespace(pkg, quietly = TRUE)) stop("Install package '", pkg, "'.")
 source("forecast_evaluation.R")
+source("AAPL_model_helpers.R", local = TRUE)
+create_aapl_directories()
 set.seed(586L)
 run_alpaca <- identical(Sys.getenv("AAPL_DOWNLOAD_INTRADAY"), "true")
 if (run_alpaca) {
   stopifnot(requireNamespace("httr2", quietly = TRUE),
     nzchar(Sys.getenv("APCA_API_KEY_ID")), nzchar(Sys.getenv("APCA_API_SECRET_KEY")))
 }
-run_intraday <- run_alpaca || file.exists("AAPL_QQQ_closing_features_history.csv")
+run_intraday <- run_alpaca || file.exists(file.path("market_data", "AAPL_QQQ_closing_features_history.csv"))
 ```
 
 
 ```{r}
-aapl <- read.csv("MacroTrends_Data_Download_AAPL.csv", skip = 14)
+aapl <- read.csv(file.path("market_data", "MacroTrends_Data_Download_AAPL.csv"), skip = 14)
 aapl$date <- as.Date(aapl$date)
 aapl <- aapl[order(aapl$date), c("date", "close")]
 
@@ -63,14 +65,14 @@ print(round(baseline_scores_2025, 3))
 
 
 ```{r}
-write.csv(baseline_2025, "AAPL_baseline_daily_2025.csv", row.names = FALSE)
+write.csv(baseline_2025, file.path("predictions", "AAPL_baseline_daily_2025.csv"), row.names = FALSE)
 ```
 
 
 ```{r}
 # Step 2: Diagnose next-day AAPL forecast errors
 
-prices <- read.csv("MacroTrends_Data_Download_AAPL.csv", skip = 14)
+prices <- read.csv(file.path("market_data", "MacroTrends_Data_Download_AAPL.csv"), skip = 14)
 prices$date <- as.Date(prices$date)
 
 stopifnot(!anyDuplicated(prices$date))
@@ -136,14 +138,14 @@ tail_summary <- data.frame(
 
 print(round(tail_summary, 2))
 
-write.csv(diagnostics, "AAPL_error_diagnostics_2025.csv", row.names = FALSE)
-write.csv(worst_10, "AAPL_worst_10_days_2025.csv", row.names = FALSE)
+write.csv(diagnostics, file.path("diagnostics", "AAPL_error_diagnostics_2025.csv"), row.names = FALSE)
+write.csv(worst_10, file.path("diagnostics", "AAPL_worst_10_days_2025.csv"), row.names = FALSE)
 ```
 
 ```{r}
 # Load AAPL and QQQ daily prices
-daily <- read.csv("MacroTrends_Data_Download_AAPL.csv", skip = 14)
-qqq <- read.csv("QQQ_daily.csv")
+daily <- read.csv(file.path("market_data", "MacroTrends_Data_Download_AAPL.csv"), skip = 14)
+qqq <- read.csv(file.path("market_data", "QQQ_daily.csv"))
 
 daily$date <- as.Date(daily$date)
 qqq$date <- as.Date(qqq$date)
@@ -304,14 +306,14 @@ annual_rmse <- reshape(
 print(annual_rmse, digits = 5, row.names = FALSE)
 
 # Save both the daily predictions and the model comparison
-write.csv(predictions, "AAPL_step3_daily_predictions.csv", row.names = FALSE)
-write.csv(scores, "AAPL_step3_model_scores.csv", row.names = FALSE)
+write.csv(predictions, file.path("predictions", "AAPL_step3_daily_predictions.csv"), row.names = FALSE)
+write.csv(scores, file.path("diagnostics", "AAPL_step3_model_scores.csv"), row.names = FALSE)
 ```
 ## Optional closing-window experiments
 
 Steps 4A–4C download Alpaca SIP bars only when `AAPL_DOWNLOAD_INTRADAY=true`
 and the two API credentials are set in the environment. Steps 4D–4E also
-accept a local `AAPL_QQQ_closing_features_history.csv`. The daily experiments
+accept a local `market_data/AAPL_QQQ_closing_features_history.csv`. The daily experiments
 run without credentials or minute bars.
 
 ```{r intraday-status, echo=FALSE}
@@ -493,7 +495,7 @@ print(subset(closing_features_dec, session_close_et != "16:00"))
 
 write.csv(
   closing_features_dec,
-  "AAPL_QQQ_closing_features_2025_12.csv",
+  file.path("market_data", "AAPL_QQQ_closing_features_2025_12.csv"),
   row.names = FALSE
 )
 ```
@@ -506,7 +508,7 @@ write.csv(
 start_date <- "2019-11-01"
 end_date <- "2025-12-31"
 
-cache_dir <- "closing_window_monthly"
+cache_dir <- file.path("market_data", "closing_window_monthly")
 dir.create(cache_dir, showWarnings = FALSE)
 
 # Get the official trading dates and closing times for the full period
@@ -550,7 +552,7 @@ for (month in names(calendar_by_month)) {
   # Reuse the December sample from Step 4B when available
   source_file <- cache_file
   if (!file.exists(source_file) && month == "2025-12") {
-    source_file <- "AAPL_QQQ_closing_features_2025_12.csv"
+    source_file <- file.path("market_data", "AAPL_QQQ_closing_features_2025_12.csv")
   }
 
   if (file.exists(source_file)) {
@@ -622,7 +624,7 @@ if (any(!complete_features)) {
 
 write.csv(
   closing_history,
-  "AAPL_QQQ_closing_features_history.csv",
+  file.path("market_data", "AAPL_QQQ_closing_features_history.csv"),
   row.names = FALSE
 )
 ```
@@ -633,11 +635,11 @@ write.csv(
 # Step 4D: Test the incremental value of the closing-window relative return
 
 # Load saved intraday features and the original Step 3 predictions
-closing <- read.csv("AAPL_QQQ_closing_features_history.csv")
+closing <- read.csv(file.path("market_data", "AAPL_QQQ_closing_features_history.csv"))
 closing$forecast_date <- as.Date(closing$forecast_date)
 
-results <- read.csv("AAPL_step3_model_scores.csv")  # Annual reference scores
-old_preds <- read.csv("AAPL_step3_daily_predictions.csv")
+results <- read.csv(file.path("diagnostics", "AAPL_step3_model_scores.csv"))  # Annual reference scores
+old_preds <- read.csv(file.path("predictions", "AAPL_step3_daily_predictions.csv"))
 old_preds$forecast_date <- as.Date(old_preds$forecast_date)
 old_preds$target_date <- as.Date(old_preds$target_date)
 
@@ -729,8 +731,8 @@ stopifnot(
 
 print(comparison_4d, digits = 5, row.names = FALSE)
 
-write.csv(evaluation, "AAPL_step4d_daily_predictions.csv", row.names = FALSE)
-write.csv(comparison_4d, "AAPL_step4d_scores.csv", row.names = FALSE)
+write.csv(evaluation, file.path("predictions", "AAPL_step4d_daily_predictions.csv"), row.names = FALSE)
+write.csv(comparison_4d, file.path("diagnostics", "AAPL_step4d_scores.csv"), row.names = FALSE)
 ```
 
 
@@ -800,8 +802,8 @@ comparison_4e <- do.call(rbind, lapply(split(evaluation, evaluation$year), funct
 
 print(comparison_4e, digits = 5, row.names = FALSE)
 
-write.csv(evaluation, "AAPL_step4e_daily_predictions.csv", row.names = FALSE)
-write.csv(comparison_4e, "AAPL_step4e_scores.csv", row.names = FALSE)
+write.csv(evaluation, file.path("predictions", "AAPL_step4e_daily_predictions.csv"), row.names = FALSE)
+write.csv(comparison_4e, file.path("diagnostics", "AAPL_step4e_scores.csv"), row.names = FALSE)
 ```
 
 
@@ -903,8 +905,8 @@ scores_5a <- do.call(rbind, c(
 ))
 rownames(scores_5a) <- NULL
 
-write.csv(evaluation, "AAPL_step5a_daily_predictions.csv", row.names = FALSE)
-write.csv(scores_5a, "AAPL_step5a_scores.csv", row.names = FALSE)
+write.csv(evaluation, file.path("predictions", "AAPL_step5a_daily_predictions.csv"), row.names = FALSE)
+write.csv(scores_5a, file.path("diagnostics", "AAPL_step5a_scores.csv"), row.names = FALSE)
 print(scores_5a, digits = 6, row.names = FALSE)
 ```
 
@@ -994,23 +996,21 @@ tail_scores <- do.call(rbind, lapply(split(d25, d25$group), function(d) {
 }))
 print(tail_scores, digits = 6, row.names = FALSE)
 
-write.csv(evaluation, "AAPL_step5b_daily_predictions.csv", row.names = FALSE)
-write.csv(scores_5b, "AAPL_step5b_model_scores.csv", row.names = FALSE)
-write.csv(tail_scores, "AAPL_step5b_tail_scores_2025.csv", row.names = FALSE)
+write.csv(evaluation, file.path("predictions", "AAPL_step5b_daily_predictions.csv"), row.names = FALSE)
+write.csv(scores_5b, file.path("diagnostics", "AAPL_step5b_model_scores.csv"), row.names = FALSE)
+write.csv(tail_scores, file.path("diagnostics", "AAPL_step5b_tail_scores_2025.csv"), row.names = FALSE)
 ```
 
 
 ```{r}
 # Step 6A: Forecast the closing price after the opening price is observed
-prices <- read.csv("MacroTrends_Data_Download_AAPL.csv", skip = 14)
+prices <- read.csv(file.path("market_data", "MacroTrends_Data_Download_AAPL.csv"), skip = 14)
 prices$date <- as.Date(prices$date)
 prices <- prices[order(prices$date), c("date", "open", "close")]
 stopifnot(!anyNA(prices$date), !anyDuplicated(prices$date))
 
 # Build each feature using information available at the opening forecast time.
-prices$previous_close <- c(NA_real_, head(prices$close, -1))
-prices$overnight_return <- prices$open / prices$previous_close - 1
-prices$intraday_return <- prices$close / prices$open - 1
+prices <- opening_features(prices)
 
 # Use the exact target dates from Step 5B for a paired comparison.
 target_rows <- match(as.Date(evaluation$target_date), prices$date)
@@ -1081,8 +1081,8 @@ open_scores <- do.call(rbind, c(
 ))
 rownames(open_scores) <- NULL
 
-write.csv(open_eval, "AAPL_step6a_open_predictions.csv", row.names = FALSE)
-write.csv(open_scores, "AAPL_step6a_open_scores.csv", row.names = FALSE)
+write.csv(open_eval, file.path("predictions", "AAPL_step6a_open_predictions.csv"), row.names = FALSE)
+write.csv(open_scores, file.path("diagnostics", "AAPL_step6a_open_scores.csv"), row.names = FALSE)
 print(open_scores, digits = 6, row.names = FALSE)
 ```
 
@@ -1121,8 +1121,8 @@ paired_6b <- data.frame(
 )
 print(paired_6b, digits = 6, row.names = FALSE)
 
-write.csv(open_eval_2026, "AAPL_step6b_open_predictions_2026.csv", row.names = FALSE)
-write.csv(scores_6b, "AAPL_step6b_open_scores_2026.csv", row.names = FALSE)
+write.csv(open_eval_2026, file.path("predictions", "AAPL_step6b_open_predictions_2026.csv"), row.names = FALSE)
+write.csv(scores_6b, file.path("diagnostics", "AAPL_step6b_open_scores_2026.csv"), row.names = FALSE)
 ```
 
 ## Regression inference on the initial training window
@@ -1155,7 +1155,7 @@ reg_parameters <- do.call(rbind, lapply(names(reg_fits), function(nm) {
     z, lower = beta - qnorm(.975) * se, upper = beta + qnorm(.975) * se, p = 2 * pnorm(-abs(z)),
     row.names = NULL)
 }))
-write.csv(reg_parameters, "AAPL_regression_parameters.csv", row.names = FALSE)
+write.csv(reg_parameters, file.path("diagnostics", "AAPL_regression_parameters.csv"), row.names = FALSE)
 knitr::kable(reg_parameters, digits = 5)
 
 qqq_terms <- c("qqq_ret_1d", "qqq_ret_5d")
@@ -1165,7 +1165,7 @@ qqq_wald <- drop(crossprod(b, solve(v, b)))
 qqq_reg_test <- data.frame(null = "Both QQQ return slopes equal zero",
   statistic = qqq_wald, df = length(b), p = pchisq(qqq_wald, length(b), lower.tail = FALSE))
 knitr::kable(qqq_reg_test, digits = 5)
-write.csv(qqq_reg_test, "AAPL_regression_QQQ_test.csv", row.names = FALSE)
+write.csv(qqq_reg_test, file.path("diagnostics", "AAPL_regression_QQQ_test.csv"), row.names = FALSE)
 
 reg_diagnostics <- do.call(rbind, lapply(names(reg_fits), function(nm) {
   fit <- reg_fits[[nm]]
@@ -1187,7 +1187,7 @@ reg_diagnostics <- do.call(rbind, lapply(names(reg_fits), function(nm) {
     ARCH_LM_10_p = pchisq(arch, 10, lower.tail = FALSE),
     largest_Cooks_distance = max(cooks.distance(fit)))
 }))
-write.csv(reg_diagnostics, "AAPL_regression_diagnostics.csv", row.names = FALSE)
+write.csv(reg_diagnostics, file.path("diagnostics", "AAPL_regression_diagnostics.csv"), row.names = FALSE)
 knitr::kable(reg_diagnostics, digits = 5)
 ```
 
@@ -1234,7 +1234,7 @@ all_open <- rbind(open_eval, open_eval_2026)
 open_tests <- compare_losses(all_open$target_date, all_open$actual_close,
   all_open[c("Opening_price", "Opening_gap_regression")], "Opening_price")
 reg_comparisons <- rbind(close_tests, qqq_tests, open_tests)
-write.csv(reg_comparisons, "AAPL_regression_forecast_comparisons.csv", row.names = FALSE)
+write.csv(reg_comparisons, file.path("diagnostics", "AAPL_regression_forecast_comparisons.csv"), row.names = FALSE)
 knitr::kable(subset(reg_comparisons, period %in% c("2023-2025", "2026") & block == 10L), digits = 5)
 normalized_reg <- rbind(
   compare_losses(predictions$target_date, predictions$actual_close,
@@ -1244,7 +1244,7 @@ normalized_reg <- rbind(
   compare_losses(all_open$target_date, all_open$actual_close,
     all_open[c("Opening_price", "Opening_gap_regression")], "Opening_price",
     error_scale = all_open$Opening_price))
-write.csv(normalized_reg, "AAPL_normalized_regression_comparisons.csv", row.names = FALSE)
+write.csv(normalized_reg, file.path("diagnostics", "AAPL_normalized_regression_comparisons.csv"), row.names = FALSE)
 knitr::kable(subset(normalized_reg, period %in% c("2023-2025", "2026") & block == 10L), digits = 6)
 ```
 
@@ -1282,7 +1282,7 @@ cw <- do.call(rbind, lapply(names(open_groups), function(nm) {
     statistic = mean(d) / se, p_one_sided = pnorm(mean(d) / se, lower.tail = FALSE))
 }))
 cw$p_holm <- p.adjust(cw$p_one_sided, "holm")
-write.csv(cw, "AAPL_open_clark_west.csv", row.names = FALSE)
+write.csv(cw, file.path("diagnostics", "AAPL_open_clark_west.csv"), row.names = FALSE)
 knitr::kable(cw, digits = 5)
 ```
 
@@ -1308,7 +1308,7 @@ record_nov23_open <- function() {
   intercept <- 0.00104003
   gap_slope <- -0.18648603
 
-  output_file <- "AAPL_open_forecast_2026-11-23.csv"
+  output_file <- file.path("predictions", "AAPL_open_forecast_2026-11-23.csv")
 
   # Return the original record if this function is run again.
   if (file.exists(output_file)) {

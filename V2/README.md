@@ -2,7 +2,7 @@
 
 AMS 586 Time Series · Stony Brook University · `Stock_AAPL` branch
 
-We forecast one price per target session, AAPL’s regular-session closing price. We issue the first forecast after the previous trading day closes and update it once the target day’s official opening price becomes available. Both forecasts are scored against the same closing price. The first uses the previous close as its benchmark. The update uses the target day’s open. 
+We forecast one price per target session, AAPL’s regular-session closing price. We issue the first forecast after the previous trading day closes and update it once the target day’s official opening price becomes available. Both forecasts are scored against the same closing price. The first uses the previous close as its benchmark. The update uses the target day’s open.
 
 ## Research design
 
@@ -27,13 +27,13 @@ The steps below follow one target trading day at a time. For example, Friday’s
 
 | Step | What the code does | Output to inspect |
 |---|---|---|
-| 1 · Daily baseline | Sort AAPL prices by trading date and pair each close with the next observed session. Use the current close as the forecast and score by target date so year-end forecasts fall in the correct year. | `AAPL_baseline_daily_2025.csv` |
-| 2 · Diagnose large errors | Split each close-to-close move into the overnight gap and the open-to-close move. Rank the ten largest absolute baseline errors and measure their share of total squared error. | `AAPL_worst_10_days_2025.csv` |
-| 3 · Test daily predictors | Align AAPL and QQQ by date. Build trailing returns, AAPL’s open-to-close return and its closing position within the daily range. Add volatility, volume or QQQ returns to the price model and compare forecasts on the same dates. | `AAPL_step3_model_scores.csv` |
-| 4A–4C · Build closing-window data | Check one Alpaca session, then one month including an early close. Use the trading calendar to select the last 30 minutes of each session, cache the monthly downloads and check coverage for both symbols. | `AAPL_QQQ_closing_features_history.csv` |
-| 4D–4E · Test closing-window predictors | Add AAPL’s final-30-minute return relative to QQQ, then separately test AAPL’s final-30-minute volume relative to its recent history. Compare each with the same daily price model. | `AAPL_step4d_scores.csv`, `AAPL_step4e_scores.csv` |
-| 5A–5B · Compare model types | Hold the four AAPL price features, target dates and 756-session training window fixed. Fit ordinary least squares, ridge and shallow XGBoost. Standardize the ridge inputs within each training window. Examine XGBoost errors on the same ten dates identified in Step 2. | `AAPL_step5b_model_scores.csv`, `AAPL_step5b_tail_scores_2025.csv` |
-| 6A–6B · Update at the open | Fit open-to-close return against the overnight gap using the previous 756 completed sessions. Multiply the observed open by one plus the predicted return. Compare with using the open directly, first in 2023–2025 and then through November 6, 2026. | `AAPL_step6a_open_scores.csv`, `AAPL_step6b_open_scores_2026.csv` |
+| 1 · Daily baseline | Sort AAPL prices by trading date and pair each close with the next observed session. Use the current close as the forecast and score by target date so year-end forecasts fall in the correct year. | `predictions/AAPL_baseline_daily_2025.csv` |
+| 2 · Diagnose large errors | Split each close-to-close move into the overnight gap and the open-to-close move. Rank the ten largest absolute baseline errors and measure their share of total squared error. | `diagnostics/AAPL_worst_10_days_2025.csv` |
+| 3 · Test daily predictors | Align AAPL and QQQ by date. Build trailing returns, AAPL’s open-to-close return and its closing position within the daily range. Add volatility, volume or QQQ returns to the price model and compare forecasts on the same dates. | `diagnostics/AAPL_step3_model_scores.csv` |
+| 4A–4C · Build closing-window data | Check one Alpaca session, then one month including an early close. Use the trading calendar to select the last 30 minutes of each session, cache the monthly downloads and check coverage for both symbols. | `market_data/AAPL_QQQ_closing_features_history.csv` |
+| 4D–4E · Test closing-window predictors | Add AAPL’s final-30-minute return relative to QQQ, then separately test AAPL’s final-30-minute volume relative to its recent history. Compare each with the same daily price model. | `diagnostics/AAPL_step4d_scores.csv`, `diagnostics/AAPL_step4e_scores.csv` |
+| 5A–5B · Compare model types | Hold the four AAPL price features, target dates and 756-session training window fixed. Fit ordinary least squares, ridge and shallow XGBoost. Standardize the ridge inputs within each training window. Examine XGBoost errors on the same ten dates identified in Step 2. | `diagnostics/AAPL_step5b_model_scores.csv`, `diagnostics/AAPL_step5b_tail_scores_2025.csv` |
+| 6A–6B · Update at the open | Fit open-to-close return against the overnight gap using the previous 756 completed sessions. Multiply the observed open by one plus the predicted return. Compare with using the open directly, first in 2023–2025 and then through November 6, 2026. | `diagnostics/AAPL_step6a_open_scores.csv`, `diagnostics/AAPL_step6b_open_scores_2026.csv` |
 | 7 · Record a forward forecast | Retain the dated session guard, frozen coefficients and actual issue-time recording procedure. | The November 23 ledger was mentioned in the original README and was absent from the supplied files. |
 
 ## Results
@@ -262,14 +262,85 @@ nominal share prices, while volatility and regime shifts can still affect
 the backtests. The dollar comparisons and Clark–West sensitivity remain
 available.
 
+## Standalone next-session refit
+
+From the V2 project root, run
+
+```sh
+Rscript AAPL_forward_prediction.R
+```
+
+The script reads the two local market files and the frozen specification
+and evaluation tables under `diagnostics/`. It does not download prices or
+rerun the historical backtests. It prints an existing dated prediction
+when one has already been published. For an unpublished original-data
+target it estimates the V2 models, runs the diagnostics, and writes the
+forecast and dated report. Use the incremental pipeline for updated data.
+Refitting diagnostics, coefficient tables, residual plots, tree dumps and
+package versions are under `diagnostics/final_refit/`.
+
+The supplied data end on November 6, 2026. The programmatic Nasdaq lookup
+selects November 9. This is a historical reconstruction. The latest
+756-session outcome window is November 2, 2023 through November 6, 2026.
+The VAR lag consumes one effective observation. OLS, ridge and XGBoost
+use 756 fully labeled training outcomes with predictors dated one
+session earlier. The opening-gap fit uses 756 completed sessions and
+requires the target opening price for a numerical forecast.
+
+The selected point is the previous close, **$342.37**. The selected
+zero-mean Student-t GARCH(1,1) interval is **$329.71–$355.51**, with
+forecast daily log-return volatility **1.96%**. ARMA-GARCH had the best
+pooled historical RMSE, with a gain of less than one cent per share.
+The dollar and normalized comparisons offered no Holm-adjusted evidence
+of improvement. Zero-mean GARCH is more parsimonious than AR(1)-GARCH,
+converged with positive variance and persistence 0.743, and had a better
+pooled 2023–2025 interval score than the Gaussian previous-close
+interval. The 2026 comparison favored the Gaussian benchmark, so the
+latest interval should be interpreted in light of that period sensitivity.
+Student-t price forecasts use the median and log-scale quantiles.
+
+The latest ARIMA passes the 20-lag robust serial check (p = 0.446 at
+bandwidth 10). ARIMAX passes the conventional 20-lag test but rejects
+under the robust reference (p < 0.001). Return VAR and VARX are stable and
+their 20-lag wild-bootstrap p-values are 0.720 and 0.311, with
+multivariate ARCH still present. GARCH-X required a seeded alternative
+optimizer under the existing specification. The accepted MA root modulus
+is 1.054021, versus 0.999915 in the initial fit. The integrated-level
+forecasts remain reference comparisons.
+
+[Final refit report](predictions/AAPL_final_forecast_2026-11-09.md) ·
+[All prior-close forecasts](predictions/AAPL_all_model_forecasts_2026-11-09.csv)
+
+## Project layout
+
+```text
+V2/
+├── market_data/          # Original daily inputs and optional local market data
+├── diagnostics/          # Historical estimates, forecast scores and statistical tests
+│   ├── original_scores/  # Four archived score tables
+│   └── final_refit/      # Latest fit estimates and diagnostic outputs
+├── predictions/          # Historical forecast ledgers and next-session outputs
+├── aapl_cache/           # Existing model-specific rolling caches
+├── AAPL_forward_prediction.R
+├── AAPL_model_helpers.R
+├── aapl_time_series.Rmd and .html
+├── AAPL_next_day_forcast.Rmd and .html
+├── forecast_evaluation.R
+└── README.md
+```
+
+The standalone script uses packages already required by the V2 notebooks.
+The local calendar covers verified 2026 target sessions. Add a verified
+calendar before forecasting into an unsupported year.
+
 ## Reproducing the analysis in RStudio
 
 - Open this project directory. Render both R Markdown files with the commands below. Both daily analyses run with the two local CSVs. Their session information records R and package versions.
-- The AAPL input is `MacroTrends_Data_Download_AAPL.csv`. The header follows 14 metadata lines. Daily split-adjusted OHLC and volume data are from [Macrotrends](https://www.macrotrends.net/stocks/charts/AAPL/apple/stock-price-history).
-- The QQQ daily input is `QQQ_daily.csv`, with columns `date` and `qqq_close`. The original QQQ download uses Yahoo Finance through `quantmod`.
-- The optional closing-window experiment uses Alpaca SIP minute bars and the trading calendar, including early closes. Set `AAPL_DOWNLOAD_INTRADAY=true` with `APCA_API_KEY_ID` and `APCA_API_SECRET_KEY` set in the environment, or provide `AAPL_QQQ_closing_features_history.csv` to run the feature experiments from a local copy. [Alpaca historical stock bars](https://docs.alpaca.markets/reference/stockbars)
+- The AAPL input is `market_data/MacroTrends_Data_Download_AAPL.csv`. The header follows 14 metadata lines. Daily split-adjusted OHLC and volume data are from [Macrotrends](https://www.macrotrends.net/stocks/charts/AAPL/apple/stock-price-history).
+- The QQQ daily input is `market_data/QQQ_daily.csv`, with columns `date` and `qqq_close`. The original QQQ download uses Yahoo Finance through `quantmod`.
+- The optional closing-window experiment uses Alpaca SIP minute bars and the trading calendar, including early closes. Set `AAPL_DOWNLOAD_INTRADAY=true` with `APCA_API_KEY_ID` and `APCA_API_SECRET_KEY` set in the environment, or provide `market_data/AAPL_QQQ_closing_features_history.csv` to run the feature experiments from a local copy. [Alpaca historical stock bars](https://docs.alpaca.markets/reference/stockbars)
 - The notebooks use `rmarkdown`, `knitr`, `dplyr`, `zoo`, `sandwich`, `lmtest`, `forecast`, `rugarch`, `vars`, `urca`, `xgboost`, `tseries`, `digest` and `Matrix`. The optional retrieval chunks use `quantmod` and `httr2`.
-- The original four score tables are in `original_scores/`. The revised tables in the project directory include the pre-fit tests, training diagnostics, paired loss comparisons and interval calibration. Model-specific cache fingerprints include the forecast inputs, specifications, forecast code, runtime and relevant package versions. Set `AAPL_WORKERS=1` for serial GARCH refits.
+- The original four score tables are in `diagnostics/original_scores/`. The tables in `diagnostics/` include the pre-fit tests, training diagnostics, paired loss comparisons and interval calibration. Model-specific cache fingerprints include the loaded forecast inputs, specifications, forecast code, runtime and relevant package versions. Relocating byte-identical inputs leaves those fingerprints intact. Set `AAPL_WORKERS=1` for serial GARCH refits.
 
 ```r
 rmarkdown::render("AAPL_next_day_forcast.Rmd")
@@ -278,9 +349,8 @@ rmarkdown::render("aapl_time_series.Rmd")
 
 ## Forward evaluation and limitations
 
-The latest shared local close is November 6, 2026. The notebooks retain the
-optional Yahoo append with an overlap check and the original November 23
-opening-record function. The bundled Nasdaq dates cover 2026 and handle
+The latest shared local close is November 6, 2026. The notebooks retain the original November 23 opening-record function.
+The standalone pipeline handles audited Yahoo updates. The bundled Nasdaq dates cover 2026 and handle
 full-day holidays. The November 9 output from the local files is a historical
 reconstruction. [Nasdaq trading schedule](https://www.nasdaq.com/market-activity/stock-market-holiday-schedule)
 
@@ -289,3 +359,70 @@ An earnings feature, if investigated later, must use the announcement schedule
 as known at issuance. The short regime-specific selection window, historical
 reuse, incomplete corporate-action metadata and approximate inference under
 dependent financial returns limit generalization.
+
+## Sequential market updates and evaluation
+
+Run from the V2 project root.
+
+```sh
+Rscript AAPL_run_pipeline.R
+Rscript AAPL_run_pipeline.R --offline
+Rscript AAPL_run_pipeline.R --offline --combined
+```
+
+The first command runs the Yahoo updater, evaluates newly realized sessions,
+publishes the next pending forecast, and renders
+`AAPL_rolling_evaluation.html`. The second command uses the local updated
+files. The optional combined output pools the same 13 prior-close models
+over the original and extended retrospective ledgers. The updater and
+rolling evaluator can also run separately with
+`Rscript AAPL_update_market_data.R` and `Rscript AAPL_rolling_evaluation.R`.
+The online step requires internet access to Yahoo Finance and the
+`quantmod` package. The report requires R Markdown and Pandoc.
+
+- **Updated bars.** `market_data/AAPL_daily_updated.csv` and
+  `market_data/QQQ_daily_updated.csv` extend the original byte-preserved
+  inputs. The updater checks a 15-calendar-day overlap, a price mismatch
+  tolerance of $0.011 for cent rounding and a 10% volume discrepancy limit.
+  It preserves any smaller original differences. It uses Yahoo
+  split-adjusted OHLC and Close, audits cash dividends, checks Adjusted
+  Close separately, and stops on a split or material overlap discrepancy.
+  Both assets must cover the same consecutive Nasdaq sessions. The 30-minute
+  post-close buffer applies to regular and early closes. Missing trailing
+  bars can delay the cutoff. The bundled calendar currently covers 2026
+  and requires an official update before an uncovered date can be processed.
+- **Forecast records.** `predictions/rolling_evaluation/records/` holds
+  versioned per-target records saved before scoring, with inputs truncated
+  at each simulated origin. Records preserve actual execution timestamps.
+  They use an issue timestamp only for a prior-close forecast generated
+  before the target open. A repeat run skips saved prior-close refits.
+  It uses the frozen opening coefficients once an observed open becomes
+  available. Opening forecasts made from completed daily bars are
+  retrospective. The original November 9 forecast is imported without
+  recalculating its values or changing its timestamp. Changes to the
+  frozen specifications require a new record version.
+- **Evaluation.** The daily forecasts, errors and selected-model ledger
+  are under `predictions/rolling_evaluation/`. Historical daily regression
+  variants for volatility, volume and QQQ are included. Optional intraday
+  experiments still require the separate minute-bar inputs. Model
+  validity, provider audits, failure counts, scores, inference status and
+  plots are under `diagnostics/rolling_evaluation/`. The 2023–2025 and prior
+  2026 tables stay in their original files. The extension and genuinely
+  prospective forecasts are reported separately. Common-date comparisons
+  exclude a date where any competing forecast is missing. A separate
+  paired summary compares the selected method with the previous close
+  on their own common dates.
+- **Frozen selection.** The selected point remains the previous close.
+  Its interval uses the zero-mean Student-t GARCH fit when admissible
+  and the Gaussian previous-close bounds otherwise. Inference is
+  deferred until at least 80 contiguous common sessions are available.
+  Each reported block length requires at least eight blocks. Asymptotic
+  interval independence and conditional-coverage tests also require at
+  least 120 intervals and adequately populated miss transitions.
+
+For the current run, the latest completed bar is November 27, 2026.
+The extension covers 14 sessions from November 9. Two GARCH-X forecasts
+were withheld, leaving 12 common prior-close dates. The November 30
+closing outcome is pending in the local datasets. The saved November 30
+forecast was generated after the opening bell and is retrospective.
+See [extended evaluation report](AAPL_rolling_evaluation.html).

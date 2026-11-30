@@ -1,0 +1,18 @@
+# Run the online updater and walk-forward evaluation; --offline uses saved bars.
+path <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
+if (!file.exists(path)) path <- gsub("~+~", " ", path, fixed = TRUE)
+setwd(dirname(normalizePath(path, mustWork = TRUE)))
+source("AAPL_pipeline_helpers.R")
+source("AAPL_model_helpers.R")
+source("AAPL_update_market_data.R")
+source("AAPL_forward_prediction.R")
+source("forecast_evaluation.R")
+source("AAPL_rolling_evaluation.R")
+source("AAPL_rolling_reporting.R")
+args <- commandArgs(TRUE)
+if (length(setdiff(args, c("--offline", "--combined")))) stop("Supported options: --offline, --combined.")
+with_pipeline_lock({
+  pair <- if ("--offline" %in% args) load_updated_markets() else update_market_data()
+  run_rolling_evaluation(pair, combined = "--combined" %in% args)
+  rmarkdown::render("AAPL_rolling_evaluation.Rmd", envir = new.env(), quiet = TRUE)
+})

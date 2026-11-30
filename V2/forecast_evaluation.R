@@ -1,7 +1,7 @@
 # Shared paired evaluation for equally spaced trading-session forecasts.
 compare_losses <- function(date, actual, predictions, benchmark, dm_models = character(),
                            extra = list(), blocks = c(5L, 10L, 20L), reps = 3999L,
-                           error_scale = rep(1, length(actual))) {
+                           error_scale = rep(1, length(actual)), period_groups = NULL) {
   stopifnot(!anyNA(date), !is.unsorted(date), !anyDuplicated(date),
     benchmark %in% names(predictions), length(error_scale) == length(actual),
     all(is.finite(error_scale) & error_scale > 0))
@@ -9,7 +9,7 @@ compare_losses <- function(date, actual, predictions, benchmark, dm_models = cha
   keep <- is.finite(actual) & apply(is.finite(as.matrix(predictions)), 1, all)
   annual <- split(which(keep), format(date[keep], "%Y"))
   groups <- c(annual, list("2023-2025" = which(keep & format(date, "%Y") %in% 2023:2025)), extra)
-  groups <- Filter(length, groups)
+  groups <- Filter(length, if (is.null(period_groups)) groups else period_groups)
   set.seed(586L)
   output <- lapply(names(groups), function(period) {
     ix <- groups[[period]]

@@ -13,6 +13,8 @@ library(rugarch)
 knitr::opts_chunk$set(fig.width = 8)
 set.seed(586L)
 source("forecast_evaluation.R")
+source("AAPL_model_helpers.R", local = TRUE)
+create_aapl_directories()
 ```
 
 # 1. Settings
@@ -22,7 +24,7 @@ workers     <- as.integer(Sys.getenv("AAPL_WORKERS", "4"))   # cores for the GAR
 window_size <- 756L                                           # trading days per training window
 test_start  <- as.Date("2023-01-01")                          # test targets: 2023 to 2025
 test_end    <- as.Date("2025-12-31")
-update_data <- FALSE      # TRUE: append prices through the latest close from Yahoo Finance
+update_data <- FALSE      # Historical research uses frozen inputs. Run the pipeline for updates.
 stopifnot(is.finite(workers), workers >= 1L)
 cache_dir   <- "aapl_cache"
 dir.create(cache_dir, showWarnings = FALSE)
@@ -37,51 +39,16 @@ last close in the data.
 # 2. Data
 
 ```{r data}
-aapl <- read.csv("MacroTrends_Data_Download_AAPL.csv", skip = 14)
-aapl$date <- as.Date(aapl$date)
-aapl <- aapl[order(aapl$date), c("date", "open", "high", "low", "close", "volume")]
-qqq <- read.csv("QQQ_daily.csv")
-qqq$date <- as.Date(qqq$date)
-
-if (update_data) {
-  # A daily quote during the current session can still be partial.
-  market_time <- as.POSIXlt(Sys.time(), tz = "America/New_York")
-  last_complete <- as.Date(format(market_time, "%Y-%m-%d")) - as.integer(market_time$hour < 16)
-  yahoo <- function(symbol) {
-    x <- quantmod::getSymbols(symbol, src = "yahoo", from = "2024-01-01", auto.assign = FALSE)
-    result <- data.frame(date = as.Date(zoo::index(x)), open = as.numeric(x[, 1]), high = as.numeric(x[, 2]),
-               low = as.numeric(x[, 3]), close = as.numeric(x[, 4]), volume = as.numeric(x[, 5]))
-    result[result$date <= last_complete, ]
-  }
-  append_new <- function(old, new, col) {
-    both <- intersect(old$date, new$date)
-    gap <- max(abs(new[[col]][match(both, new$date)] / old[[col]][match(both, old$date)] - 1))
-    if (!length(both) || !is.finite(gap) || gap > 0.005) stop("Yahoo and file prices differ by up to ", round(100 * gap, 2), "% on shared dates.")
-    rbind(old, new[new$date > max(old$date), names(old)])
-  }
-  aapl <- append_new(aapl, yahoo("AAPL"), "close")
-  q <- yahoo("QQQ")
-  qqq <- append_new(qqq, data.frame(date = q$date, qqq_close = q$close), "qqq_close")
-}
-
-d <- aapl
-d$qqq_close <- qqq$qqq_close[match(d$date, qqq$date)]
-stopifnot(!anyDuplicated(d$date), !is.unsorted(d$date))
+market <- prepare_market_data(update_data)
+aapl <- market$aapl
+qqq <- market$qqq
+d <- market$d
+range_hl <- market$range_hl
 ```
 
 # 3. Variables
 
 ```{r variables}
-lag_k <- function(x, k) c(rep(NA, k), head(x, -k))
-d$lr      <- log(d$close / lag_k(d$close, 1))                 # daily log return
-d$oc      <- log(d$close / d$open)                            # open-to-close log return
-range_hl  <- d$high - d$low
-d$cpos    <- ifelse(range_hl > 0, (d$close - d$low) / range_hl - 0.5, 0)   # close position in day's range
-prior_vol <- as.numeric(stats::filter(lag_k(d$volume, 1), rep(1 / 20, 20), sides = 1))
-d$lrv     <- log(d$volume / prior_vol)                        # log volume relative to previous 20 days
-d$lp_aapl <- log(d$close)
-d$lp_qqq  <- log(d$qqq_close)
-
 targets  <- which(d$date >= test_start & d$date <= as.Date("2026-11-06"))                       # test and later-check target days
 origins  <- targets - 1L                                      # forecast made at the previous close
 first_tr <- targets[1] - window_size - 1L                     # earliest row any model needs
@@ -194,23 +161,11 @@ variables <- c("close", "lp_aapl", "lp_qqq", "lr", "qqq_lr", "oc", "cpos", "lrv"
 stationarity <- do.call(rbind, lapply(c("short", "long"), function(bw)
   do.call(rbind, lapply(variables, function(v)
     stationarity_test(training[[v]], v, v %in% variables[1:3], 20L, bw)))))
-write.csv(stationarity, "AAPL_stationarity_tests.csv", row.names = FALSE)
+write.csv(stationarity, file.path("diagnostics", "AAPL_stationarity_tests.csv"), row.names = FALSE)
 knitr::kable(stationarity, digits = 4)
 ```
 
 ```{r return-tests}
-test_row <- function(label, test, lag, result) {
-  statistic <- unname(result$statistic)
-  df <- unname(result$parameter)
-  # Several package tests subtract the chi-squared CDF from one.
-  p <- if (result$p.value == 0) pchisq(statistic, df, lower.tail = FALSE) else result$p.value
-  data.frame(model = label, test, lag, statistic, df, p, row.names = NULL)
-}
-arch_test <- function(x, lag) {
-  z <- as.data.frame(embed(as.numeric(x)^2, lag + 1))
-  statistic <- nrow(z) * summary(lm(V1 ~ ., z))$r.squared
-  list(statistic = statistic, parameter = lag, p.value = pchisq(statistic, lag, lower.tail = FALSE))
-}
 stopifnot(all(stationarity$assessment[stationarity$variable %in% c("lr", "qqq_lr")] == "stationary"))
 return_tests <- do.call(rbind, lapply(c("lr", "qqq_lr"), function(v) {
   x <- training[[v]]
@@ -221,7 +176,7 @@ return_tests <- do.call(rbind, lapply(c("lr", "qqq_lr"), function(v) {
     test_row(v, "ARCH LM after BIC mean fit", k, arch_test(residuals(mean_fit), k))))),
     test_row(v, "Jarque-Bera", NA_integer_, tseries::jarque.bera.test(x)))
 }))
-write.csv(return_tests, "AAPL_return_tests.csv", row.names = FALSE)
+write.csv(return_tests, file.path("diagnostics", "AAPL_return_tests.csv"), row.names = FALSE)
 knitr::kable(return_tests, digits = 4)
 ```
 
@@ -265,7 +220,7 @@ jo_table <- data.frame(null_rank_at_most = 1:0, level_lag = jo_lag, trace = trac
   jo_sel@cval, sequential_decision = c(
     if (coint_rank == 0) "not reached" else if (coint_rank == 1) "fail to reject" else "reject",
     if (coint_rank == 0) "fail to reject" else "reject"))
-write.csv(jo_table, "AAPL_cointegration.csv", row.names = FALSE)
+write.csv(jo_table, file.path("diagnostics", "AAPL_cointegration.csv"), row.names = FALSE)
 knitr::kable(jo_table, digits = 4)
 cat("Selected cointegration rank", coint_rank, "\n")
 ```
@@ -306,9 +261,9 @@ rank_sensitivity <- do.call(rbind, lapply(seq_len(nrow(jo_grid)), function(i) {
   cbind(x, trace_rank0 = stat[2], critical_rank0 = cv[2],
     trace_rank1 = stat[1], critical_rank1 = cv[1], rank)
 }))
-write.csv(station_sensitivity, "AAPL_stationarity_sensitivity.csv", row.names = FALSE)
-write.csv(level_criteria, "AAPL_level_var_lag_selection.csv", row.names = FALSE)
-write.csv(rank_sensitivity, "AAPL_cointegration_sensitivity.csv", row.names = FALSE)
+write.csv(station_sensitivity, file.path("diagnostics", "AAPL_stationarity_sensitivity.csv"), row.names = FALSE)
+write.csv(level_criteria, file.path("diagnostics", "AAPL_level_var_lag_selection.csv"), row.names = FALSE)
+write.csv(rank_sensitivity, file.path("diagnostics", "AAPL_cointegration_sensitivity.csv"), row.names = FALSE)
 knitr::kable(station_sensitivity, digits = 4)
 knitr::kable(level_criteria, digits = 6)
 print(level_selection$selection)
@@ -350,13 +305,6 @@ innovations.
 
 ```{r select-garch}
 d$volume_x <- plogis(d$lrv)
-make_spec <- function(order, dist, arma, include_mean, mean_x = NULL, var_x = NULL) {
-  sp <- ugarchspec(variance.model = list(model = "sGARCH", garchOrder = order, external.regressors = var_x),
-             mean.model = list(armaOrder = arma, include.mean = include_mean, external.regressors = mean_x),
-             distribution.model = dist)
-  if (!is.null(var_x)) setbounds(sp) <- list(vxreg1 = c(0, 1))
-  sp
-}
 
 garch_grid <- expand.grid(p = 1:2, q = 0:2, dist = c("norm", "std"), stringsAsFactors = FALSE)
 garch_grid <- garch_grid[paste(garch_grid$p, garch_grid$q) %in% c("1 0", "1 1", "2 1", "1 2"), ]
@@ -392,12 +340,6 @@ knitr::kable(grid_gx, digits = 4, row.names = FALSE, caption = "ARMA-GARCH with 
 Wald intervals for ARIMA assume an adequate conditional mean and likelihood-based standard errors. Remaining ARCH makes the conventional ARIMA inference approximate. GARCH reports both conventional and robust sandwich inference. Return VAR inference uses HAC standard errors with five trading-session lags to allow short-run dependence and heteroskedasticity.
 
 ```{r estimates}
-parameter_table <- function(model, est, se, covariance) {
-  z <- est / se
-  data.frame(model, parameter = names(est), estimate = unname(est), se = unname(se),
-    statistic = unname(z), lower = unname(est - qnorm(.975) * se), upper = unname(est + qnorm(.975) * se),
-    p = unname(2 * pnorm(-abs(z))), covariance, row.names = NULL)
-}
 arima_fits <- list(ARIMA = fit_a, ARIMAX = fit_ax)
 garch_fits <- list("ARMA-GARCH" = g$fit, "ARMA-GARCH-X" = gx$fit)
 var_fits <- lapply(names(var_orders), function(nm) vars::VAR(returns[sel_rows, ],
@@ -406,10 +348,6 @@ var_fits <- lapply(names(var_orders), function(nm) vars::VAR(returns[sel_rows, ]
 names(var_fits) <- names(var_orders)
 # vars stores both response columns in the equation data. Refit the same
 # equation with the explicit RHS so sandwich uses the correct design matrix.
-var_equation <- function(fit, series) {
-  rhs <- names(coef(fit$varresult[[series]]))
-  lm(reformulate(rhs, series, intercept = FALSE), data = as.data.frame(fit$datamat))
-}
 a_params <- lapply(names(arima_fits), function(nm) {
   f <- arima_fits[[nm]]
   parameter_table(nm, coef(f), sqrt(diag(vcov(f))), "likelihood")
@@ -426,7 +364,7 @@ v_params <- lapply(names(var_fits), function(nm) do.call(rbind,
       sqrt(diag(sandwich::NeweyWest(eq, lag = 5, prewhite = FALSE, adjust = TRUE))), "HAC")
   })))
 parameters <- do.call(rbind, c(a_params, g_params, v_params))
-write.csv(parameters, "AAPL_model_parameters.csv", row.names = FALSE)
+write.csv(parameters, file.path("diagnostics", "AAPL_model_parameters.csv"), row.names = FALSE)
 knitr::kable(parameters, digits = 5)
 ar_candidates <- do.call(rbind, lapply(names(arima_fits), function(nm) {
   f <- arima_fits[[nm]]
@@ -445,7 +383,7 @@ selection <- dplyr::bind_rows(ar_candidates,
   transform(grid_g, model = "ARMA-GARCH", BIC_per_observation = BIC, BIC = NA_real_),
   transform(grid_gx, model = "ARMA-GARCH-X", BIC_per_observation = BIC, BIC = NA_real_),
   var_grid)
-write.csv(selection, "AAPL_model_selection.csv", row.names = FALSE)
+write.csv(selection, file.path("diagnostics", "AAPL_model_selection.csv"), row.names = FALSE)
 knitr::kable(ar_candidates, digits = 5, caption = "ARIMA and ARIMAX BIC on the full training window")
 g_status <- do.call(rbind, lapply(names(garch_fits), function(nm) {
   f <- garch_fits[[nm]]
@@ -456,34 +394,15 @@ g_status <- do.call(rbind, lapply(names(garch_fits), function(nm) {
     variance_x = unname(b["vxreg1"]), min_fit_variance = min(sigma(f)^2),
     AIC_per_obs = ic[1], BIC_per_obs = ic[2], log_likelihood = likelihood(f))
 }))
-write.csv(g_status, "AAPL_garch_fit_status.csv", row.names = FALSE)
+write.csv(g_status, file.path("diagnostics", "AAPL_garch_fit_status.csv"), row.names = FALSE)
 knitr::kable(g_status, digits = 6)
 ```
 
 ```{r model-diagnostics, fig.height=6}
-diagnose <- function(x, label, fitdf, dist = "norm", shape = NA_real_) {
-  par(mfrow = c(2, 3))
-  plot(x, type = "l", main = label, xlab = "Session", ylab = "Residual")
-  acf(x, lag.max = 20, main = "Residual ACF")
-  pacf(x, lag.max = 20, main = "Residual PACF")
-  acf(x^2, lag.max = 20, main = "Squared residual ACF")
-  if (dist == "norm") {
-    qqnorm(x); qqline(x)
-  } else {
-    theoretical <- qdist("std", ppoints(length(x)), shape = shape)
-    plot(theoretical, sort(x), xlab = "Fitted Student-t quantiles", ylab = "Residual quantiles")
-    abline(0, 1)
-  }
-  do.call(rbind, lapply(c(10L, 20L), function(k) rbind(
-    test_row(label, "Ljung-Box residuals", k, Box.test(x, lag = k, type = "Ljung-Box", fitdf = fitdf)),
-    test_row(label, "Ljung-Box squared residuals", k, Box.test(x^2, lag = k, type = "Ljung-Box")),
-    test_row(label, "ARCH LM", k, arch_test(x, k)))))
-}
 a_diagnostics <- lapply(names(arima_fits), function(nm) {
   f <- arima_fits[[nm]]
   diagnose(as.numeric(residuals(f)), nm, sum(forecast::arimaorder(f)[c(1, 3)]))
 })
-minimum_root <- function(coefs) if (length(coefs)) min(Mod(polyroot(c(1, coefs)))) else Inf
 roots <- do.call(rbind, lapply(names(arima_fits), function(nm) {
   b <- coef(arima_fits[[nm]])
   data.frame(model = nm, ar_min_modulus = minimum_root(-b[grepl("^ar[0-9]+$", names(b))]),
@@ -511,7 +430,7 @@ wald <- drop(crossprod(b, solve(v, b)))
 qqq_test <- test_row("VAR AAPL equation", "HAC Wald: lagged QQQ coefficients jointly zero",
   length(b), list(statistic = wald, parameter = length(b), p.value = pchisq(wald, length(b), lower.tail = FALSE)))
 residual_diagnostics <- do.call(rbind, c(a_diagnostics, g_diagnostics, v_diagnostics, list(qqq_test)))
-write.csv(residual_diagnostics, "AAPL_residual_diagnostics.csv", row.names = FALSE)
+write.csv(residual_diagnostics, file.path("diagnostics", "AAPL_residual_diagnostics.csv"), row.names = FALSE)
 knitr::kable(residual_diagnostics, digits = 5)
 ```
 
@@ -548,75 +467,6 @@ observations, choice of bandwidth or near-singularity. We report 10 and
 [Multivariate extension](https://doi.org/10.1111/j.1467-9892.2006.00521.x)
 
 ```{r robust-serial}
-ar_inputs <- function(fit, xr = NULL) {
-  ord <- unname(forecast::arimaorder(fit)[1:3])
-  b <- coef(fit)
-  derivative <- matrix(numeric(), nrow(training), 0)
-  if (length(b)) {
-    innovation <- function(theta) as.numeric(residuals(stats::arima(training$lr,
-      order = ord, xreg = xr, include.mean = "intercept" %in% names(b),
-      fixed = theta, transform.pars = FALSE, method = "ML")))
-    derivative <- vapply(seq_along(b), function(j) {
-      h <- 1e-5 * max(1, abs(b[j]))
-      delta <- replace(rep(0, length(b)), j, h)
-      (innovation(b + delta) - innovation(b - delta)) / (2 * h)
-    }, numeric(nrow(training)))
-  }
-  list(e = cbind(aapl = as.numeric(residuals(fit))), jac = list(derivative))
-}
-var_inputs <- function(fit) {
-  e <- residuals(fit)
-  x <- -as.matrix(fit$datamat[, -(seq_len(ncol(e))), drop = FALSE])
-  list(e = e, jac = rep(list(x), ncol(e)))
-}
-serial_check <- function(inputs, model, lag, bandwidths = c(5L, 10L, 20L)) {
-  e <- inputs$e
-  jac <- inputs$jac
-  k <- ncol(e)
-  n <- nrow(e)
-  use <- (lag + 1L):n
-  product <- do.call(cbind, lapply(seq_len(lag), function(l)
-    do.call(cbind, lapply(seq_len(k), function(b) e[use, , drop = FALSE] * e[use - l, b]))))
-  score <- do.call(cbind, lapply(seq_len(k), function(a) jac[[a]][use, , drop = FALSE] * e[use, a]))
-  adjusted <- product
-  if (ncol(score)) {
-    # Each VAR equation has its own parameter block, including lagged residual effects.
-    ij <- expand.grid(current = seq_len(k), previous = seq_len(k), lag = seq_len(lag))
-    sensitivity <- do.call(rbind, lapply(seq_len(nrow(ij)), function(j) {
-      a <- ij$current[j]; b <- ij$previous[j]; l <- ij$lag[j]
-      unlist(lapply(seq_len(k), function(eq) {
-        first <- if (eq == a) colMeans(jac[[eq]][use, , drop = FALSE] * e[use - l, b]) else 0
-        second <- if (eq == b) colMeans(jac[[eq]][use - l, , drop = FALSE] * e[use, a]) else 0
-        rep(first + second, length.out = ncol(jac[[eq]]))
-      }))
-    }))
-    bread <- as.matrix(Matrix::bdiag(lapply(jac, function(j) crossprod(j[use, , drop = FALSE]) / length(use))))
-    adjusted <- product - score %*% solve(bread, t(sensitivity))
-  }
-  # Keep the original moment in the numerator; only the covariance is adjusted.
-  centered <- scale(adjusted, center = TRUE, scale = FALSE)
-  m <- length(use)
-  do.call(rbind, lapply(bandwidths, function(bw) {
-    covariance <- crossprod(centered) / m
-    for (j in seq_len(bw)) {
-      g <- crossprod(centered[(j + 1L):m, , drop = FALSE], centered[1:(m - j), , drop = FALSE]) / m
-      covariance <- covariance + (1 - j / (bw + 1)) * (g + t(g))
-    }
-    eig <- eigen(covariance, symmetric = TRUE)
-    active <- eig$values > max(eig$values) * 1e-9
-    statistic <- m * sum(drop(crossprod(eig$vectors[, active, drop = FALSE], colMeans(product)))^2 / eig$values[active])
-    data.frame(model, lag, bandwidth = bw, statistic, df = sum(active),
-      p = pchisq(statistic, sum(active), lower.tail = FALSE))
-  }))
-}
-residual_correlations <- function(e, model, max_lag = 20L) {
-  e <- as.matrix(e)
-  a <- acf(e, lag.max = max_lag, plot = FALSE)$acf
-  out <- expand.grid(lag = seq_len(max_lag), current = colnames(e), previous = colnames(e))
-  # R stores corr(e[t+lag,current], e[t,previous]) at positive lags.
-  out$correlation <- as.vector(a[-1, , , drop = FALSE])
-  cbind(model, out)
-}
 diagnostic_x <- as.matrix(d[sel_rows - 1L, mean_cov])
 diagnostic_ax <- forecast::Arima(training$lr, order = c(spec_ax$order[1], 0, spec_ax$order[2]),
   include.mean = spec_ax$mean, xreg = diagnostic_x,
@@ -645,31 +495,6 @@ data. The bootstrap does not model feedback into those covariates.
 [Fixed-design wild bootstrap](https://isi-web.org/sites/default/files/import/files-2015/CPS321-P1-S.pdf)
 
 ```{r diagnostic-candidates}
-wild_var_lm <- function(fit, model, lags = c(5L, 10L, 20L), reps = 999L) {
-  inp <- var_inputs(fit)
-  u <- inp$e
-  x <- -inp$jac[[1]]
-  n <- nrow(u)
-  k <- ncol(u)
-  restricted <- qr(x)
-  # As in the auxiliary LM regression, unavailable presample residuals are zero.
-  lm_statistic <- function(e) {
-    inv <- solve(crossprod(e))
-    z <- embed(rbind(matrix(0, max(lags), k), e), max(lags) + 1L)[, -seq_len(k)]
-    vapply(lags, function(h) {
-      auxiliary <- qr(cbind(x, z[, seq_len(h * k), drop = FALSE]))
-      fitted <- qr.fitted(auxiliary, e)
-      n * sum(inv * crossprod(fitted))
-    }, numeric(1))
-  }
-  observed <- lm_statistic(u)
-  set.seed(586L)
-  boot <- vapply(seq_len(reps), function(i)
-    lm_statistic(qr.resid(restricted, u * sample(c(-1, 1), n, replace = TRUE))), numeric(length(lags)))
-  p <- (1 + rowSums(boot >= observed)) / (reps + 1)
-  data.frame(model, lag = lags, statistic = observed, restrictions = lags * k^2,
-    reps, p, p_holm_horizons = p.adjust(p, "holm"))
-}
 # Compare only a small number of nearby candidates, preserving BIC references.
 arma_orders <- list(c(0,0), c(0,1), c(1,1), c(2,0), c(2,1), c(1,2))
 a_candidates <- list()
@@ -751,13 +576,13 @@ candidate_params <- do.call(rbind, lapply(names(a_all), function(nm) {
   if (!length(coef(f))) return(NULL)
   parameter_table(nm, coef(f), sqrt(diag(vcov(f))), "likelihood")
 }))
-write.csv(robust_checks, "AAPL_robust_serial_diagnostics.csv", row.names = FALSE)
-write.csv(wild_checks, "AAPL_var_wild_bootstrap.csv", row.names = FALSE)
-write.csv(a_checks, "AAPL_arima_diagnostic_candidates.csv", row.names = FALSE)
-write.csv(candidate_params, "AAPL_arima_candidate_parameters.csv", row.names = FALSE)
-write.csv(v_checks, "AAPL_var_diagnostic_candidates.csv", row.names = FALSE)
-write.csv(correlations, "AAPL_residual_correlations.csv", row.names = FALSE)
-write.csv(influence, "AAPL_residual_influence.csv", row.names = FALSE)
+write.csv(robust_checks, file.path("diagnostics", "AAPL_robust_serial_diagnostics.csv"), row.names = FALSE)
+write.csv(wild_checks, file.path("diagnostics", "AAPL_var_wild_bootstrap.csv"), row.names = FALSE)
+write.csv(a_checks, file.path("diagnostics", "AAPL_arima_diagnostic_candidates.csv"), row.names = FALSE)
+write.csv(candidate_params, file.path("diagnostics", "AAPL_arima_candidate_parameters.csv"), row.names = FALSE)
+write.csv(v_checks, file.path("diagnostics", "AAPL_var_diagnostic_candidates.csv"), row.names = FALSE)
+write.csv(correlations, file.path("diagnostics", "AAPL_residual_correlations.csv"), row.names = FALSE)
+write.csv(influence, file.path("diagnostics", "AAPL_residual_influence.csv"), row.names = FALSE)
 knitr::kable(a_checks, digits = 4)
 knitr::kable(v_checks, digits = 4)
 knitr::kable(wild_checks, digits = 4)
@@ -828,7 +653,7 @@ sensitivity <- data.frame(
     Box.test(residuals(g$fit, standardize = TRUE), lag = 10, fitdf = 1, type = "Ljung-Box")$p.value,
     if (convergence(zero_mean_g) == 0)
       Box.test(residuals(zero_mean_g, standardize = TRUE), lag = 10, type = "Ljung-Box")$p.value else NA_real_))
-write.csv(sensitivity, "AAPL_mean_sensitivity.csv", row.names = FALSE)
+write.csv(sensitivity, file.path("diagnostics", "AAPL_mean_sensitivity.csv"), row.names = FALSE)
 knitr::kable(sensitivity, digits = 6)
 ```
 
@@ -881,8 +706,8 @@ mean_parameters <- do.call(rbind, lapply(names(garch_means), function(nm) {
   f <- garch_means[[nm]]
   parameter_table(nm, coef(f), f@fit$robust.matcoef[names(coef(f)), 2], "robust sandwich")
 }))
-write.csv(mean_checks, "AAPL_garch_mean_diagnostics.csv", row.names = FALSE)
-write.csv(mean_parameters, "AAPL_garch_mean_parameters.csv", row.names = FALSE)
+write.csv(mean_checks, file.path("diagnostics", "AAPL_garch_mean_diagnostics.csv"), row.names = FALSE)
+write.csv(mean_parameters, file.path("diagnostics", "AAPL_garch_mean_parameters.csv"), row.names = FALSE)
 knitr::kable(mean_checks, digits = 5)
 knitr::kable(mean_parameters, digits = 5)
 ```
@@ -897,13 +722,7 @@ An untruncated Student-t log innovation has no finite positive exponential
 moment. Forecast intervals transform the log-scale quantiles monotonically.
 
 ```{r models}
-ret_rows <- function(i) (i - window_size + 1L):i                     # 756 returns or prices ending at i
-to_price <- function(i, x) d$close[i] * exp(x)
 
-previous_close <- function(i) {
-  s <- sd(d$lr[ret_rows(i)])
-  c(d$close[i], to_price(i, qnorm(c(0.025, 0.975)) * s), to_price(i, s^2 / 2))
-}
 
 arima_one <- function(spec, covariates) function(i) {
   rw <- ret_rows(i)
@@ -968,12 +787,6 @@ vecm_one <- function(i) {
   exp(c(f[1, c("fcst", "lower", "upper")], f[1, "fcst"] + s^2 / 2))
 }
 
-garch_interval <- function(i, mu, sigma, dist, shape) {
-  if (!is.finite(mu) || !is.finite(sigma) || sigma <= 0) return(rep(NA_real_, 4))
-  q <- if (dist == "norm") qnorm(c(0.025, 0.975)) else
-    sapply(c(0.025, 0.975), function(p) qdist("std", p, mu = 0, sigma = 1, shape = shape))
-  to_price(i, c(mu, mu + q * sigma, if (dist == "norm") mu + sigma^2 / 2 else NA_real_))
-}
 
 garch_one <- function(spec) function(i) {                            # used for the final forecast
   rw <- ret_rows(i)
@@ -1045,14 +858,8 @@ are reproduced with the same features, window and settings: the price
 regression, ridge and XGBoost. They give point forecasts only.
 
 ```{r earlier-models}
-p_feat <- data.frame(
-  aapl_ret_1d     = d$close / lag_k(d$close, 1) - 1,
-  aapl_ret_5d     = d$close / lag_k(d$close, 5) - 1,
-  intraday_return = d$close / d$open - 1,
-  close_position  = ifelse(range_hl > 0, (d$close - d$low) / range_hl - 0.5, NA))
-p_feat$next_return <- c(d$close[-1], NA) / d$close - 1
+p_feat <- price_features(d, range_hl)
 p_x <- as.matrix(p_feat[, 1:4]); p_y <- p_feat$next_return
-train_rows <- function(i) (i - window_size):(i - 1L)
 
 price_regression <- function(i) {
   fit <- lm(next_return ~ ., data = p_feat[train_rows(i), ])
@@ -1067,8 +874,6 @@ ridge <- function(i, lambda = 1) {
   c(d$close[i] * (1 + mean(p_y[tr]) + sum((p_x[i, ] - center) / spread * slopes)), NA, NA, NA)
 }
 
-xgb_params <- list(objective = "reg:squarederror", tree_method = "hist", max_depth = 2L,
-  min_child_weight = 30, eta = 0.05, max_bin = 64L, base_score = 0, nthread = 1L, seed = 586L)
 xgb <- function(i) {
   tr <- train_rows(i)
   fit <- xgboost::xgb.train(params = xgb_params, nrounds = 30L, verbose = 0L,
@@ -1172,7 +977,7 @@ run_model <- function(name) {
 rolling_results <- lapply(names(models), run_model)
 res <- do.call(rbind, rolling_results)
 failed <- !is.finite(res$point)
-write.csv(res[failed, c("period", "target_date", "model")], "AAPL_forecast_failures.csv", row.names = FALSE)
+write.csv(res[failed, c("period", "target_date", "model")], file.path("diagnostics", "AAPL_forecast_failures.csv"), row.names = FALSE)
 print(table(res$period[failed], res$model[failed]))
 common_dates <- setdiff(res$target_date, res$target_date[failed])
 res <- res[res$target_date %in% common_dates, ]
@@ -1218,8 +1023,8 @@ validity_summary <- do.call(rbind, lapply(split(validity, validity$model), funct
     variance_observed = sum(!is.na(x$variance_positive)),
     nonpositive_variance = sum(!x$variance_positive, na.rm = TRUE))
 }))
-write.csv(validity, "AAPL_rolling_model_validity.csv", row.names = FALSE)
-write.csv(validity_summary, "AAPL_rolling_validity_summary.csv", row.names = FALSE)
+write.csv(validity, file.path("diagnostics", "AAPL_rolling_model_validity.csv"), row.names = FALSE)
+write.csv(validity_summary, file.path("diagnostics", "AAPL_rolling_validity_summary.csv"), row.names = FALSE)
 knitr::kable(validity_summary)
 ```
 
@@ -1231,7 +1036,7 @@ root condition and convergence checks pass.
 # 7. Scores
 
 ```{r scores, results='asis'}
-write.csv(res, "AAPL_time_series_predictions.csv", row.names = FALSE)
+write.csv(res, file.path("predictions", "AAPL_time_series_predictions.csv"), row.names = FALSE)
 pooled <- res[res$period %in% c("2023", "2024", "2025"), ]
 pooled$period <- "2023-2025"
 scored <- rbind(res, pooled)
@@ -1261,7 +1066,7 @@ for (p in c("2023-2025", "2023", "2024", "2025", "2026 check")) {
   print(knitr::kable(scores[scores$period == p, -1], digits = 4, row.names = FALSE, caption = p))
   cat("\n\n")
 }
-write.csv(scores, "AAPL_time_series_scores.csv", row.names = FALSE)
+write.csv(scores, file.path("diagnostics", "AAPL_time_series_scores.csv"), row.names = FALSE)
 ```
 
 - `R2_vs_prev_close`: share of the previous close's squared error removed (positive is better).
@@ -1272,8 +1077,8 @@ Check against the saved results of `AAPL_next_day_forcast.Rmd` (2023 to 2025,
 RMSE); the reproduced models should match:
 
 ```{r reproduce-check}
-if (file.exists("AAPL_step5b_model_scores.csv")) {
-  saved <- read.csv("AAPL_step5b_model_scores.csv")
+if (file.exists(file.path("diagnostics", "AAPL_step5b_model_scores.csv"))) {
+  saved <- read.csv(file.path("diagnostics", "AAPL_step5b_model_scores.csv"))
   saved <- saved[saved$period == "All years", ]
   map <- c(Baseline = "Previous close", AAPL_price = "Price regression", AAPL_ridge = "Ridge", AAPL_xgb = "XGBoost")
   now <- scores[scores$period == "2023-2025", ]
@@ -1310,9 +1115,9 @@ normalized_comparisons <- rbind(
     error_scale = origin_scale),
   compare_losses(wide$target_date, wide$actual,
     points[c("Return VAR", "ARIMA")], "ARIMA", error_scale = origin_scale))
-write.csv(normalized_comparisons, "AAPL_normalized_forecast_comparisons.csv", row.names = FALSE)
+write.csv(normalized_comparisons, file.path("diagnostics", "AAPL_normalized_forecast_comparisons.csv"), row.names = FALSE)
 knitr::kable(subset(normalized_comparisons, period %in% c("2023-2025", "2026") & block == 10L), digits = 6)
-write.csv(comparisons, "AAPL_forecast_comparisons.csv", row.names = FALSE)
+write.csv(comparisons, file.path("diagnostics", "AAPL_forecast_comparisons.csv"), row.names = FALSE)
 knitr::kable(subset(comparisons, period %in% c("2023-2025", "2026") & block == 10L), digits = 4)
 ```
 
@@ -1358,7 +1163,7 @@ interval_tables <- lapply(split(scored, list(scored$period, scored$model), drop 
   cbind(period = x$period[1], model = x$model[1], m)
 })
 interval_results <- do.call(rbind, interval_tables)
-write.csv(interval_results, "AAPL_prediction_interval_evaluation.csv", row.names = FALSE)
+write.csv(interval_results, file.path("diagnostics", "AAPL_prediction_interval_evaluation.csv"), row.names = FALSE)
 knitr::kable(subset(interval_results, period %in% c("2023-2025", "2026 check")),
   digits = 4, row.names = FALSE)
 ```
@@ -1378,32 +1183,26 @@ cat("\n")
 
 # 8. Forecast for the next trading day
 
-The bundled [Nasdaq calendar](https://www.nasdaqtrader.com/trader.aspx?id=calendar) covers 2026. With the supplied November 6 cutoff, the next-session output is a historical reconstruction. A prospective record requires data through the latest completed session and an issue timestamp before the target open.
+Run `Rscript AAPL_forward_prediction.R` to refit the frozen V2
+specifications and produce model validity checks and forecasts. The
+historical notebook displays the standalone output when it is available
+for the current data cutoff. The script uses the bundled
+[Nasdaq calendar](https://www.nasdaq.com/market-activity/stock-market-holiday-schedule).
 
 ```{r next-day}
-last <- nrow(d)
-# Official Nasdaq full-day closures. Early closes remain trading sessions.
-closures <- as.Date(paste0("2026-", c("01-01", "01-19", "02-16", "04-03", "05-25",
-  "06-19", "07-03", "09-07", "11-26", "12-25")))
-candidates <- seq(max(d$date) + 1, by = "day", length.out = 10)
-candidates <- candidates[format(candidates, "%Y") == "2026" &
-  !format(candidates, "%u") %in% c("6", "7") & !candidates %in% closures]
-target <- candidates[1]
-if (is.na(target)) message("No verified Nasdaq trading date in the bundled 2026 calendar.")
+target <- tryCatch(next_nasdaq_session(max(d$date)), error = function(e) {
+  message(conditionMessage(e))
+  as.Date(NA)
+})
 if (!is.na(target)) {
-  final_models <- models
-  final_models[["ARMA-GARCH"]] <- garch_one(spec_g)
-  final_models[["ARMA-GARCH-X"]] <- garch_one(spec_gx)
-  final_models[["Zero-mean GARCH"]] <- garch_one(spec_zero)
-  fc <- t(vapply(final_models, function(m) tryCatch(m(last), error = function(e) {
-    warning(conditionMessage(e))
-    rep(NA_real_, 4)
-  }), numeric(4)))
-  knitr::kable(data.frame(model = names(final_models), forecast = fc[, 1],
-      lower_95 = fc[, 2], upper_95 = fc[, 3], gaussian_mean = fc[, 4]),
-    digits = 2, row.names = FALSE,
-    caption = paste0("Forecast close for ", target, " (data through ", max(d$date),
-      ", close $", d$close[last], ")"))
+  forecast_path <- file.path("predictions", paste0("AAPL_all_model_forecasts_", target, ".csv"))
+  if (file.exists(forecast_path)) {
+    published <- read.csv(forecast_path)
+    if (all(published$origin == format(max(d$date)))) {
+      knitr::kable(published[c("model", "point_forecast", "lower_95", "upper_95")],
+        digits = 2, row.names = FALSE, caption = paste("Standalone forecasts for", target))
+    }
+  }
 }
 ```
 

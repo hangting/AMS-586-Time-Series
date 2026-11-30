@@ -1,0 +1,12 @@
+"model","period","information_set","n","misses","coverage","mean_width","mean_interval_score","independence_p","conditional_coverage_p","binomial_reference_p"
+"Previous close","Extended retrospective","prior_close",12,0,1,23.2432526667827,23.2432526667827,NA,NA,NA
+"ARIMA","Extended retrospective","prior_close",12,0,1,23.2626805988,23.2626805988,NA,NA,NA
+"ARIMAX","Extended retrospective","prior_close",12,0,1,22.8651990941563,22.8651990941563,NA,NA,NA
+"ARMA-GARCH","Extended retrospective","prior_close",12,0,1,23.0095860283744,23.0095860283744,NA,NA,NA
+"ARMA-GARCH-X","Extended retrospective","prior_close",12,0,1,23.085136558868,23.085136558868,NA,NA,NA
+"Zero-mean GARCH","Extended retrospective","prior_close",12,0,1,22.7969432948684,22.7969432948684,NA,NA,NA
+"Return VAR","Extended retrospective","prior_close",12,0,1,23.2776865686617,23.2776865686617,NA,NA,NA
+"Return VARX","Extended retrospective","prior_close",12,0,1,23.0863805333111,23.0863805333111,NA,NA,NA
+"VAR(1)","Extended retrospective","prior_close",12,0,1,23.0515276176595,23.0515276176595,NA,NA,NA
+"VARX(1)","Extended retrospective","prior_close",12,0,1,22.9606826972034,22.9606826972034,NA,NA,NA
+"Final selected","Extended retrospective","prior_close",12,0,1,22.7969432948684,22.7969432948684,NA,NA,NA

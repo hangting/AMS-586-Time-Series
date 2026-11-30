@@ -1,0 +1,3 @@
+"evaluation_period","information_set","model","attempted","valid","failed","common_n","excluded_dates","bias","MAE","RMSE","MAPE","normalized_MAE","normalized_RMSE","R2","directional_accuracy","within_5_pct","interval_n","coverage_95","mean_width","mean_interval_score"
+"Extended retrospective","prior_close","Final selected",14,14,0,14,"",-1.15500061035157,3.6092852783203,4.42044529237762,1.02769096331792,0.0103516001373601,0.0127390882335378,0,0,71.4285714285714,14,1,22.6053193220036,22.6053193220036
+"Extended retrospective","prior_close","Previous close",14,14,0,14,"",-1.15500061035157,3.6092852783203,4.42044529237762,1.02769096331792,0.0103516001373601,0.0127390882335378,0,0,71.4285714285714,14,1,23.2669927768533,23.2669927768533
