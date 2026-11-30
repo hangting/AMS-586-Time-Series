@@ -2,7 +2,7 @@
 
 AMS 586 Time Series · Stony Brook University · `Stock_AAPL` branch
 
-We forecast one price per target session, AAPL’s regular-session closing price. We issue the first forecast after the previous trading day closes and update it once the target day’s official opening price becomes available. Both forecasts are scored against the same closing price. The first uses the previous close as its benchmark. The update uses the target day’s open.
+We forecast one price per target session, AAPL’s regular-session closing price. We issue the first forecast after the previous trading day closes and update it once the target day’s official opening price becomes available. Both forecasts are scored against the same closing price. The first uses the previous close as its benchmark. The update uses the target day’s open. 
 
 ## Research design
 
