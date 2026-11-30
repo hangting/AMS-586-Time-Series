@@ -1,0 +1,14 @@
+"model","windows","missing_points","missing_intervals","optimizer_observed","optimizer_failures","AR_roots_at_or_inside_one","MA_roots_at_or_inside_one","VAR_eigenvalues_at_or_outside_one","persistence_observed","persistence_at_or_above_one","variance_observed","nonpositive_variance"
+"ARIMA",966,0,0,966,0,0,0,0,0,0,0,0
+"ARIMAX",966,0,0,966,0,0,0,0,0,0,0,0
+"ARMA-GARCH",966,0,0,966,0,0,0,0,0,0,966,0
+"ARMA-GARCH-X",966,0,0,966,0,0,0,0,0,0,966,0
+"Previous close",966,0,0,0,0,0,0,0,0,0,0,0
+"Price regression",966,0,0,0,0,0,0,0,0,0,0,0
+"Return VAR",966,0,0,0,0,0,0,0,0,0,0,0
+"Return VARX",966,0,0,0,0,0,0,0,0,0,0,0
+"Ridge",966,0,0,0,0,0,0,0,0,0,0,0
+"VAR(1)",966,0,0,0,0,0,0,0,0,0,0,0
+"VARX(1)",966,0,0,0,0,0,0,0,0,0,0,0
+"XGBoost",966,0,0,0,0,0,0,0,0,0,0,0
+"Zero-mean GARCH",966,0,0,966,0,0,0,0,966,0,966,0
