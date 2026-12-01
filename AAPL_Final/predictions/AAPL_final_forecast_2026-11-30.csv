@@ -1,0 +1,2 @@
+"origin","target","observed_close","forecast_status","execution_timestamp","issue_utc","point_model","interval_model","interval_fallback","predicted_close","predicted_change","predicted_change_pct","daily_log_return_volatility","lower_95","upper_95"
+2026-11-27,2026-11-30,358.540008544922,"Extended retrospective","2026-11-30T19:52:06.340787Z",NA,"Previous close","Zero-mean GARCH",FALSE,358.540008544922,0,0,0.0154965661350319,348.054051348352,369.341880174616

@@ -1,0 +1,224 @@
+booster[0]
+0:[aapl_ret_1d<0.016397465] yes=1,no=2,missing=2
+1:[intraday_return<-0.0155506171] yes=3,no=4,missing=4
+3:leaf=0.000325113535
+4:leaf=-1.2281479e-05
+2:[close_position<0.40935865] yes=5,no=6,missing=6
+5:leaf=0.000378648663
+6:leaf=1.18468361e-05
+booster[1]
+0:[aapl_ret_1d<0.016397465] yes=1,no=2,missing=2
+1:[intraday_return<-0.0155506171] yes=3,no=4,missing=4
+3:leaf=0.000309138122
+4:leaf=-1.16684159e-05
+2:[close_position<0.40935865] yes=5,no=6,missing=6
+5:leaf=0.000360003061
+6:leaf=1.12730149e-05
+booster[2]
+0:[aapl_ret_1d<0.016397465] yes=1,no=2,missing=2
+1:[aapl_ret_5d<-0.0224603713] yes=3,no=4,missing=4
+3:leaf=0.000182221105
+4:leaf=-3.06694856e-05
+2:[close_position<0.40935865] yes=5,no=6,missing=6
+5:leaf=0.000342275685
+6:leaf=1.07269761e-05
+booster[3]
+0:[aapl_ret_1d<0.016397465] yes=1,no=2,missing=2
+1:[intraday_return<-0.0155506171] yes=3,no=4,missing=4
+3:leaf=0.000290316035
+4:leaf=-1.15817174e-05
+2:[close_position<0.40935865] yes=5,no=6,missing=6
+5:leaf=0.000325421192
+6:leaf=1.02073845e-05
+booster[4]
+0:[aapl_ret_1d<0.016397465] yes=1,no=2,missing=2
+1:[aapl_ret_5d<-0.0224603713] yes=3,no=4,missing=4
+3:leaf=0.000170813277
+4:leaf=-2.94060883e-05
+2:[close_position<0.40935865] yes=5,no=6,missing=6
+5:leaf=0.000309396622
+6:leaf=9.71296777e-06
+booster[5]
+0:[aapl_ret_1d<0.016397465] yes=1,no=2,missing=2
+1:[intraday_return<-0.0155506171] yes=3,no=4,missing=4
+3:leaf=0.000272662583
+4:leaf=-1.1441789e-05
+2:[close_position<0.40935865] yes=5,no=6,missing=6
+5:leaf=0.000294161204
+6:leaf=9.24249161e-06
+booster[6]
+0:[aapl_ret_1d<0.016397465] yes=1,no=2,missing=2
+1:[aapl_ret_5d<-0.0224603713] yes=3,no=4,missing=4
+3:leaf=0.000160137904
+4:leaf=-2.81629127e-05
+2:[close_position<0.40935865] yes=5,no=6,missing=6
+5:leaf=0.000279675995
+6:leaf=8.79480922e-06
+booster[7]
+0:[intraday_return<-0.0155506171] yes=1,no=2,missing=2
+1:leaf=0.000234596417
+2:[aapl_ret_1d<-0.013806358] yes=3,no=4,missing=4
+3:leaf=-0.000336127327
+4:leaf=4.23223428e-05
+booster[8]
+0:[aapl_ret_1d<0.026132239] yes=1,no=2,missing=2
+1:[aapl_ret_5d<-0.0224603713] yes=3,no=4,missing=4
+3:leaf=0.000146444261
+4:leaf=-1.49382822e-05
+2:leaf=0.000284625363
+booster[9]
+0:[aapl_ret_1d<0.016397465] yes=1,no=2,missing=2
+1:[intraday_return<-0.0155506171] yes=3,no=4,missing=4
+3:leaf=0.000241414178
+4:leaf=-1.27195863e-05
+2:[close_position<0.40935865] yes=5,no=6,missing=6
+5:leaf=0.000258328626
+6:leaf=-5.11247897e-08
+booster[10]
+0:[aapl_ret_1d<0.026132239] yes=1,no=2,missing=2
+1:[aapl_ret_5d<-0.0224603713] yes=3,no=4,missing=4
+3:leaf=0.000137087991
+4:leaf=-1.51022878e-05
+2:leaf=0.000262611749
+booster[11]
+0:[intraday_return<-0.0155506171] yes=1,no=2,missing=2
+1:leaf=0.000204843614
+2:[aapl_ret_1d<-0.013806358] yes=3,no=4,missing=4
+3:leaf=-0.000325258559
+4:leaf=3.70061571e-05
+booster[12]
+0:[aapl_ret_1d<0.016397465] yes=1,no=2,missing=2
+1:[aapl_ret_5d<-0.0224603713] yes=3,no=4,missing=4
+3:leaf=0.000134744725
+4:leaf=-2.8657334e-05
+2:[close_position<0.40935865] yes=5,no=6,missing=6
+5:leaf=0.000238764493
+6:leaf=-7.70188763e-06
+booster[13]
+0:[aapl_ret_1d<0.026132239] yes=1,no=2,missing=2
+1:[intraday_return<-0.0155506171] yes=3,no=4,missing=4
+3:leaf=0.000206091048
+4:leaf=-3.33892467e-06
+2:leaf=0.000240396039
+booster[14]
+0:[close_position<0.321586996] yes=1,no=2,missing=2
+1:[aapl_ret_5d<-0.0224603713] yes=3,no=4,missing=4
+3:leaf=0.000123915946
+4:leaf=-3.46015804e-05
+2:[close_position<0.40935865] yes=5,no=6,missing=6
+5:leaf=0.000242424008
+6:leaf=9.30135138e-06
+booster[15]
+0:[aapl_ret_1d<0.016397465] yes=1,no=2,missing=2
+1:[intraday_return<-0.0155506171] yes=3,no=4,missing=4
+3:leaf=0.000201765593
+4:leaf=-1.41076043e-05
+2:[close_position<0.40935865] yes=5,no=6,missing=6
+5:leaf=0.000219427937
+6:leaf=-1.25684992e-05
+booster[16]
+0:[close_position<0.321586996] yes=1,no=2,missing=2
+1:[aapl_ret_5d<-0.0224603713] yes=3,no=4,missing=4
+3:leaf=0.000116054529
+4:leaf=-3.38311038e-05
+2:[close_position<0.40935865] yes=5,no=6,missing=6
+5:leaf=0.000227550845
+6:leaf=9.50756112e-06
+booster[17]
+0:[aapl_ret_1d<0.026132239] yes=1,no=2,missing=2
+1:[intraday_return<-0.0155506171] yes=3,no=4,missing=4
+3:leaf=0.00018207448
+4:leaf=-5.03662477e-06
+2:leaf=0.000215921653
+booster[18]
+0:[close_position<0.321586996] yes=1,no=2,missing=2
+1:[aapl_ret_5d<-0.0224603713] yes=3,no=4,missing=4
+3:leaf=0.000108440676
+4:leaf=-3.27581365e-05
+2:[close_position<0.40935865] yes=5,no=6,missing=6
+5:leaf=0.000215025779
+6:leaf=7.42168731e-06
+booster[19]
+0:[aapl_ret_1d<0.016397465] yes=1,no=2,missing=2
+1:[intraday_return<0.0102810357] yes=3,no=4,missing=4
+3:leaf=2.14400334e-05
+4:leaf=-0.000162071083
+2:[close_position<0.40935865] yes=5,no=6,missing=6
+5:leaf=0.000199063492
+6:leaf=-1.70239782e-05
+booster[20]
+0:[close_position<0.321586996] yes=1,no=2,missing=2
+1:[aapl_ret_5d<-0.0224603713] yes=3,no=4,missing=4
+3:leaf=0.00010220299
+4:leaf=-3.25143556e-05
+2:[close_position<0.40935865] yes=5,no=6,missing=6
+5:leaf=0.000202943294
+6:leaf=9.3932058e-06
+booster[21]
+0:[aapl_ret_1d<0.026132239] yes=1,no=2,missing=2
+1:[intraday_return<0.0102810357] yes=3,no=4,missing=4
+3:leaf=2.89222207e-05
+4:leaf=-0.00010916232
+2:leaf=0.000194103719
+booster[22]
+0:[close_position<0.321586996] yes=1,no=2,missing=2
+1:[aapl_ret_5d<-0.0224603713] yes=3,no=4,missing=4
+3:leaf=9.58286619e-05
+4:leaf=-3.1963933e-05
+2:[intraday_return<0.00827195775] yes=5,no=6,missing=6
+5:leaf=0.000229542769
+6:leaf=3.22550295e-05
+booster[23]
+0:[intraday_return<-0.0155506171] yes=1,no=2,missing=2
+1:leaf=0.000151451139
+2:[aapl_ret_1d<-0.013806358] yes=3,no=4,missing=4
+3:leaf=-0.000322713458
+4:leaf=2.70262572e-05
+booster[24]
+0:[aapl_ret_1d<0.016397465] yes=1,no=2,missing=2
+1:[intraday_return<0.0102810357] yes=3,no=4,missing=4
+3:leaf=1.69459945e-05
+4:leaf=-0.000152398585
+2:[aapl_ret_5d<0.0288346373] yes=5,no=6,missing=6
+5:leaf=0.000204551194
+6:leaf=4.01448187e-06
+booster[25]
+0:[close_position<0.321586996] yes=1,no=2,missing=2
+1:[aapl_ret_5d<-0.0224603713] yes=3,no=4,missing=4
+3:leaf=9.04948902e-05
+4:leaf=-3.21805055e-05
+2:[close_position<0.40935865] yes=5,no=6,missing=6
+5:leaf=0.000186472636
+6:leaf=3.97372742e-06
+booster[26]
+0:[aapl_ret_5d<-0.0092718536] yes=1,no=2,missing=2
+1:[aapl_ret_5d<-0.0224603713] yes=3,no=4,missing=4
+3:leaf=6.35328688e-05
+4:leaf=-0.000215962747
+2:[intraday_return<-0.00758484192] yes=5,no=6,missing=6
+5:leaf=0.000230318736
+6:leaf=8.60336331e-06
+booster[27]
+0:[intraday_return<0.016874291] yes=1,no=2,missing=2
+1:[intraday_return<0.0102810357] yes=3,no=4,missing=4
+3:leaf=2.49232926e-05
+4:leaf=-0.000212834988
+2:[aapl_ret_5d<0.0252998509] yes=5,no=6,missing=6
+5:leaf=2.60997076e-05
+6:leaf=0.000240472073
+booster[28]
+0:[aapl_ret_5d<-0.0092718536] yes=1,no=2,missing=2
+1:[aapl_ret_5d<-0.0224603713] yes=3,no=4,missing=4
+3:leaf=5.95167621e-05
+4:leaf=-0.000205888107
+2:[intraday_return<-0.00758484192] yes=5,no=6,missing=6
+5:leaf=0.000217731445
+6:leaf=7.74906584e-06
+booster[29]
+0:[close_position<0.321586996] yes=1,no=2,missing=2
+1:[intraday_return<0.0102810357] yes=3,no=4,missing=4
+3:leaf=8.01646911e-06
+4:leaf=-0.000155453614
+2:[close_position<0.40935865] yes=5,no=6,missing=6
+5:leaf=0.000179200419
+6:leaf=2.48809829e-06

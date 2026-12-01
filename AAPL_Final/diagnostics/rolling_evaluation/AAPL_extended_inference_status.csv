@@ -1,0 +1,3 @@
+"period","information_set","common_n","contiguous","decision"
+"Extended retrospective","opening",15,TRUE,"Inference deferred: requires at least 80 contiguous common dates"
+"Extended retrospective","prior_close",13,FALSE,"Inference deferred: requires at least 80 contiguous common dates"

@@ -1,0 +1,145 @@
+---
+title: "AAPL V2 sequential out-of-sample evaluation"
+output:
+  html_document:
+    toc: true
+---
+
+```{r setup, include=FALSE}
+dir <- file.path("diagnostics", "rolling_evaluation")
+ledger <- file.path("predictions", "rolling_evaluation")
+read_diag <- function(path) read.csv(file.path(dir, path))
+run <- read_diag("AAPL_extended_run_summary.csv")
+scores <- read_diag("AAPL_extended_model_scores.csv")
+selected_scores <- read_diag("AAPL_extended_selected_pair_scores.csv")
+calibration <- read_diag("AAPL_extended_interval_evaluation.csv")
+inference <- read_diag("AAPL_extended_inference_status.csv")
+validity <- read_diag("AAPL_extended_model_validity.csv")
+daily <- read.csv(file.path(ledger, "AAPL_extended_daily_evaluation.csv"))
+final <- subset(daily, model == "Final selected")
+next_fc <- read.csv(file.path("predictions", paste0("AAPL_final_forecast_", run$pending_target, ".csv")))
+audit_path <- file.path(dir, "AAPL_data_update_audit.csv")
+knitr::opts_chunk$set(echo = FALSE, fig.align = "center")
+best_model <- function(x, metric) {
+  if (!nrow(x) || !any(is.finite(x[[metric]]))) return("unavailable")
+  x$model[which.min(x[[metric]])]
+}
+```
+
+The original historical ledger ends on **`r run$original_cutoff`**. The
+extended market dataset ends on **`r run$latest_completed`**.
+The report evaluates **`r run$evaluated_sessions`** additional sessions starting
+`r run$extended_start`. The 2023–2025 and original 2026 backtests remain
+separate in the original diagnostic tables.
+
+## Data update and information sets
+
+The updater checks recent overlapping Yahoo Finance OHLC and close quotes
+against the frozen datasets. It preserves all saved rows, matches both assets
+to the Nasdaq session calendar in New York time, and waits 30 minutes after
+the regular or early close. Yahoo Close is compatible with the Yahoo OHLC
+basis. Dividend adjustment is excluded, reported cash dividends are audited,
+and a split or material price discrepancy blocks the splice. Trailing missing
+bars are reported as provider delay. An interior missing session blocks the update.
+
+```{r update-audit}
+if (file.exists(audit_path)) {
+  audit <- read.csv(audit_path)
+  verified <- subset(audit, status %in% c("verified", "provider delay"))
+  if (nrow(verified)) {
+    additions <- subset(verified, new_aapl > 0)
+    recent <- unique(rbind(tail(additions, 1), tail(verified, 1)))
+    knitr::kable(recent[, c("execution_utc", "original_aapl_cutoff", "updated_cutoff", "latest_completed",
+      "new_aapl", "overlap_sessions", "max_aapl_ohlc_difference", "max_qqq_close_difference",
+      "aapl_dividends", "qqq_dividends", "missing_dates", "status")], digits = 5)
+  }
+}
+```
+
+Each fit receives only rows through the previous completed session. Its
+756 training outcomes are realized closes or returns. VAR uses 755 effective
+rows after the lag. The dated forecast is saved before scoring against the
+target close. Opening-time forecasts use the target open and coefficients
+estimated through the previous close. They are scored against the open
+within their own information set.
+
+The original saved forecast for the first extended target is imported at
+full precision and remains a retrospective reconstruction. A prior-close
+forecast receives an issue timestamp only when actually saved before the
+target open. Post-open runs remain retrospective even if the closing outcome
+is still pending.
+
+## Model validity
+
+Optimizer codes, retries, characteristic roots, VAR stability, GARCH
+persistence and variance are recorded in the daily validity ledger. Expensive
+residual diagnostics run for the latest new origin. A failed competitor has
+an explicit missing prediction. The frozen selected approach uses the
+previous close and valid zero-mean Student-t GARCH(1,1) bounds. If those
+bounds fail the numerical checks, it uses the Gaussian previous-close bounds.
+
+```{r validity}
+tab <- as.data.frame(table(validity$model, validity$status))
+names(tab) <- c("Model", "Status", "Refits")
+knitr::kable(subset(tab, Refits > 0))
+```
+
+## Accuracy and interval performance
+
+The scores are calculated on common target dates within each information-set
+and evaluation-period group. Attempt, validity and failure counts refer to
+all eligible dates. The daily ledgers also retain dates excluded from common
+comparisons. Identical previous-close and zero-mean GARCH points do not
+constitute independent loss improvements.
+
+```{r score-table, results='asis'}
+if (nrow(scores)) for (s in split(scores, list(scores$information_set, scores$evaluation_period), drop = TRUE)) {
+  cat("\n\n### ", s$information_set[1], " · ", s$evaluation_period[1], "\n\n", sep = "")
+  s <- s[order(s$RMSE), ]
+  print(knitr::kable(s[, setdiff(names(s), c("evaluation_period", "information_set"))], digits = 4))
+  cat("\n\nLowest MAE: ", best_model(s, "MAE"), ". Lowest RMSE: ", best_model(s, "RMSE"),
+    ". These rankings are descriptive.\n\n", sep = "")
+}
+```
+
+The selected approach and previous-close benchmark also have a direct
+paired summary using every date on which both are available. Dates can
+qualify for this comparison even when another competitor has failed.
+
+```{r selected-paired}
+if (nrow(selected_scores)) knitr::kable(selected_scores[c("evaluation_period", "model", "common_n", "MAE", "RMSE", "coverage_95",
+  "mean_width", "mean_interval_score")], digits = 4)
+```
+
+```{r final-daily}
+if (nrow(final)) knitr::kable(final[c("target", "point_forecast", "actual_close", "error",
+  "normalized_error", "lower_95", "upper_95", "interval_included",
+  "interval_score", "interval_model", "interval_fallback")], digits = 4)
+```
+
+```{r interval-table}
+knitr::kable(calibration, digits = 4)
+```
+
+```{r inference}
+knitr::kable(inference)
+```
+
+Paired inference requires at least 80 contiguous common sessions and at least
+eight blocks at each reported length. Interval calibration tests require 120
+intervals and non-sparse transitions for the asymptotic independence and
+conditional coverage tests. Short samples support descriptive performance.
+The extension does not change the predetermined forecast rule.
+
+## Plots
+
+```{r plots, out.width='100%'}
+plots <- list.files(file.path(dir, "plots"), pattern = "[.]png$", full.names = TRUE)
+if (length(plots)) knitr::include_graphics(plots)
+```
+
+## Next unevaluated session
+
+```{r next-forecast}
+knitr::kable(next_fc, digits = 4)
+```

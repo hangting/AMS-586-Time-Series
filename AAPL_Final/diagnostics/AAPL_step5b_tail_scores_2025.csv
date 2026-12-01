@@ -1,0 +1,3 @@
+"group","days","baseline_RMSE","xgb_RMSE"
+"Baseline worst 10",10,14.5259469088937,14.4699239146196
+"Other days",240,3.23276014163336,3.22653926742857
